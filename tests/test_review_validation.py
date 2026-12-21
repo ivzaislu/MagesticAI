@@ -146,12 +146,23 @@ class TestSpecHashValidation:
         spec_file.write_text(original_content)
         assert state.is_approval_valid(review_spec_dir)
 
-        # Test 2: Plan modification should invalidate
+        # Test 2: Runtime-volatile chunk status must NOT invalidate
+        # approval (the coder updates statuses while working)
         import json
         plan_file = review_spec_dir / "implementation_plan.json"
         plan_content = plan_file.read_text()
         plan = json.loads(plan_content)
         plan["phases"][0]["chunks"][0]["status"] = "completed"
+        plan_file.write_text(json.dumps(plan, indent=2))
+        assert state.is_approval_valid(review_spec_dir)
+
+        # Test 2b: Unknown agent-added keys must NOT invalidate either
+        plan["phases"][0]["chunks"][0]["note"] = "recorded result"
+        plan_file.write_text(json.dumps(plan, indent=2))
+        assert state.is_approval_valid(review_spec_dir)
+
+        # Test 2c: Structural chunk edit MUST invalidate
+        plan["phases"][0]["chunks"][0]["description"] = "Add a different endpoint"
         plan_file.write_text(json.dumps(plan, indent=2))
         assert not state.is_approval_valid(review_spec_dir)
 

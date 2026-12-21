@@ -27,45 +27,104 @@ def _compute_file_hash(file_path: Path) -> str:
         return ""
 
 
-# Runtime-volatile fields that the build pipeline rewrites while working
-# (subtask progress, plan status, QA signoff). They must NOT take part in
-# the approval hash: otherwise every status update performed by the coder
-# would invalidate the human approval and run.py would hit BUILD BLOCKED
-# on every continuation round.
-_VOLATILE_PLAN_TOP_KEYS = frozenset(
-    {"status", "planStatus", "reviewReason", "qa_signoff", "progress"}
+# Whitelists of structural fields that define the approved scope of the
+# plan. Everything else is runtime tracking: statuses, blockers, notes,
+# actual/expected outputs, timestamps, session ids, QA signoff, progress
+# — plus ANY unknown keys the agent may add while working (e.g. a "note"
+# recorded on a completed subtask). A whitelist (rather than a blacklist
+# of volatile keys) guarantees that build-progress churn can never
+# invalidate the human approval and send run.py into a BUILD BLOCKED /
+# re-approval loop; only genuine edits of the approved structure still
+# require re-approval.
+#
+# The unions cover all plan layouts produced by the pipeline: the spec
+# contract layout (feature/phases/chunks), the Subtask dataclass layout,
+# the BMad story layout, and the current LLM-planner layout.
+_PLAN_TOP_KEYS = frozenset(
+    {
+        "feature",
+        "workflow_type",
+        "task",
+        "workflow",
+        "mode",
+        "constraints",
+        "phases",
+        "risks",
+        "subtasks",
+        "services_involved",
+        "final_acceptance",
+    }
 )
-_VOLATILE_SUBTASK_KEYS = frozenset({"status", "blocker"})
+_PHASE_KEYS = frozenset(
+    {
+        "phase",
+        "id",
+        "name",
+        "goal",
+        "type",
+        "depends_on",
+        "parallel_safe",
+        "subtasks",
+        "chunks",
+    }
+)
+_SUBTASK_KEYS = frozenset(
+    {
+        "id",
+        "title",
+        "description",
+        "user_story",
+        "acceptance",
+        "acceptance_criteria",
+        "files",
+        "files_to_modify",
+        "files_to_create",
+        "patterns_from",
+        "verification",
+        "expected_output",
+        "depends_on",
+        "service",
+        "all_services",
+        "story_points",
+        "priority",
+        "technical_context",
+        "technical_notes",
+        "architecture_references",
+    }
+)
 
 
 def _normalize_plan_for_hash(data: object) -> object:
-    """Strip runtime-volatile fields from a parsed implementation plan.
+    """Keep only structural fields of a parsed implementation plan.
 
-    Keeps structural content (subtask ids, titles, acceptance criteria,
-    dependencies) so genuine plan edits still require re-approval, while
-    ignoring build-progress tracking fields.
+    Keeps the approved scope (task description, phases, subtask ids,
+    titles, descriptions, file lists, acceptance criteria, dependencies)
+    so genuine plan edits still require re-approval, while dropping all
+    runtime tracking fields — including unknown keys added by the agent.
     """
     if not isinstance(data, dict):
         return data
 
-    normalized = {
-        k: v for k, v in data.items() if k not in _VOLATILE_PLAN_TOP_KEYS
-    }
+    normalized = {k: v for k, v in data.items() if k in _PLAN_TOP_KEYS}
 
     def _clean_subtask(st: object) -> object:
         if isinstance(st, dict):
-            return {
-                k: v for k, v in st.items() if k not in _VOLATILE_SUBTASK_KEYS
-            }
+            return {k: v for k, v in st.items() if k in _SUBTASK_KEYS}
         return st
 
     phases = normalized.get("phases")
     if isinstance(phases, list):
         new_phases = []
         for phase in phases:
-            if isinstance(phase, dict) and isinstance(phase.get("subtasks"), list):
-                phase = dict(phase)
-                phase["subtasks"] = [_clean_subtask(st) for st in phase["subtasks"]]
+            if isinstance(phase, dict):
+                phase = {k: v for k, v in phase.items() if k in _PHASE_KEYS}
+                # Both layouts carry the list: 'subtasks' (current) and
+                # 'chunks' (spec-contract/legacy alias)
+                for list_key in ("subtasks", "chunks"):
+                    if isinstance(phase.get(list_key), list):
+                        phase[list_key] = [
+                            _clean_subtask(st) for st in phase[list_key]
+                        ]
             new_phases.append(phase)
         normalized["phases"] = new_phases
 
