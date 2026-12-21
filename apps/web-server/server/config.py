@@ -9,7 +9,7 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 from pydantic import field_validator
-from pydantic_settings import BaseSettings
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from .paths import get_data_dir, get_data_file
 
@@ -78,10 +78,12 @@ class Settings(BaseSettings):
     # Task execution
     MAX_CONCURRENT_TASKS: int = 5
 
-    # LLM provider configuration (OpenAI-first). All documented in
-    # .env.example; services read these from os.environ (populated from
-    # .env above). Declared here so pydantic-settings (extra=forbid)
-    # accepts them instead of crashing on startup.
+    # LLM provider configuration (OpenAI-first). These keys are documented
+    # in .env.example WITHOUT the APP_ prefix: services read them from
+    # os.environ (populated from .env via load_dotenv above), and backend
+    # subprocesses inherit them. pydantic-settings does not map non-prefixed
+    # dotenv keys onto fields, hence extra="ignore" below; the fields are
+    # declared so APP_-prefixed env vars also populate the settings object.
     OPENAI_COMPATIBLE_BASE_URL: str = ""
     OPENAI_COMPATIBLE_API_KEY: str = ""
     OPENAI_API_KEY: str = ""
@@ -89,9 +91,13 @@ class Settings(BaseSettings):
     FALLBACK_MODEL_ID: str = "openai:gpt-4o-mini"
     CLARIFICATION_MODEL: str = "haiku"
 
-    class Config:
-        env_file = ".env"
-        env_prefix = "APP_"
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_prefix="APP_",
+        # .env documents non-prefixed provider keys (OPENAI_COMPATIBLE_*,
+        # DEFAULT_MODEL_ID, ...); ignore instead of forbidding extras.
+        extra="ignore",
+    )
 
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
