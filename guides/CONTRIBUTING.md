@@ -110,7 +110,8 @@ pip install -r ../../tests/requirements-test.txt
 
 # Configure environment
 cp .env.example .env
-# Add your CLAUDE_CODE_OAUTH_TOKEN
+# Add your OPENAI_COMPATIBLE_API_KEY (OpenAI-first)
+# CLAUDE_CODE_OAUTH_TOKEN is optional — only for the Claude SDK path
 ```
 
 ### Web Server (FastAPI)

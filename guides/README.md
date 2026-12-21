@@ -91,7 +91,7 @@ Before using MagesticAI, ensure you have:
 - **Node.js 24+** with npm 10+
 - **Python 3.12+**
 - **Git** (for repository operations)
-- **Claude Code OAuth Token** (run `claude setup-token` to obtain)
+- **An OpenAI-compatible LLM API key** (OpenAI, or local/self-hosted endpoints like Ollama, LM Studio, vLLM). *(Optional: Claude Code OAuth Token — run `claude setup-token` to obtain, only needed for the optional Claude path.)*
 - **A modern web browser** (Chrome, Firefox, Safari, or Edge)
 
 For detailed installation instructions, see [Getting Started](GETTING-STARTED.md).

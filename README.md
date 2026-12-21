@@ -90,7 +90,7 @@ MagesticAI sits next to two open-source projects with overlapping goals but very
 - **Node.js 24+** and npm 10+
 - **Python 3.12+**
 - **Git**
-- **Claude Code OAuth Token** (run `claude setup-token`)
+- **An OpenAI-compatible LLM API key** (e.g. from OpenAI) — works out of the box, no Anthropic account needed. *(Optional: for Claude models, install the optional Claude Agent SDK dependency and run `claude setup-token`.)*
 
 ### Installation
 
@@ -105,7 +105,9 @@ npm run install:all
 # 3. Configure environment
 cp apps/backend/.env.example apps/backend/.env
 cp apps/web-server/.env.example apps/web-server/.env
-# Edit .env files with your CLAUDE_CODE_OAUTH_TOKEN
+# Edit .env files: set OPENAI_COMPATIBLE_API_KEY (and optionally
+# OPENAI_COMPATIBLE_BASE_URL for LM Studio / vLLM / OpenRouter / etc.)
+# Claude OAuth token is only needed for the optional Claude path.
 ```
 
 ### Running the Application

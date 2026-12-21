@@ -4,14 +4,34 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-MagesticAI is a web-based AI task management and agent orchestration platform that builds software through coordinated AI agent sessions. It uses the Claude Agent SDK to run agents in isolated workspaces with security controls.
+MagesticAI is a web-based AI task management and agent orchestration platform that builds software through coordinated AI agent sessions. It runs agents in isolated workspaces with security controls.
 
 **Project:** MagesticAI
 **Repository:** https://github.com/dataseeek/MagesticAI
 **Author:** DataSeek Team
 **License:** AGPL-3.0
 
-**CRITICAL: All AI interactions use the Claude Agent SDK (`claude-agent-sdk` package), NOT the Anthropic API directly.**
+**LLM provider abstraction (OpenAI-first):** This fork works with any
+OpenAI-compatible LLM out of the box. The Claude Agent SDK
+(`claude-agent-sdk` package) is an OPTIONAL dependency — install it via
+`apps/backend/requirements-claude.txt` only when you want Claude models.
+Never call `anthropic.Anthropic()` directly. Provider selection is driven
+by the model string — see `phase_config.infer_provider_from_model()`:
+
+- `openai:<model>` / `openai-compatible:<model>` → OpenAI-compatible HTTP
+  (base URL from `OPENAI_COMPATIBLE_BASE_URL` or saved `llm_endpoints`;
+  API key from `OPENAI_COMPATIBLE_API_KEY` / `OPENAI_API_KEY`)
+- `ollama:<model>` → Ollama
+- `gpt-*` / `codex-*` → Codex CLI
+- `gemini*` → Gemini CLI
+- `sonnet` / `opus` / `haiku` / `claude-*` → Claude Agent SDK (optional)
+- anything unknown → OpenAI-compatible (default)
+
+Route provider-agnostic agent code through
+`providers/factory.create_llm_client()` (returns the SDK client for
+Claude models, the matching provider client otherwise); use
+`providers/factory.get_provider()` for raw providers. Default models are
+`openai:gpt-4o-mini` (`DEFAULT_PHASE_MODEL`, `DEFAULT_UTILITY_MODEL`).
 
 ## Project Structure
 
@@ -32,10 +52,14 @@ MagesticAI/
 ```
 
 **When working with AI/LLM code:**
-- Look in `apps/backend/core/client.py` for the Claude SDK client setup
+- Look in `apps/backend/providers/factory.py` for provider-agnostic client
+  creation (`create_llm_client()`), and `apps/backend/core/client.py` for
+  the Claude SDK client setup (optional dependency)
 - Reference `apps/backend/agents/` for working agent implementations
 - Check `apps/backend/spec_agents/` for spec creation agent examples
-- NEVER use `anthropic.Anthropic()` directly - always use `create_client()` from `core.client`
+- NEVER use `anthropic.Anthropic()` directly - always use
+  `create_llm_client()` from `providers.factory` (or `create_client()`
+  from `core.client` for Claude-only code paths)
 
 **Frontend (Web):**
 - Built with React 19, TypeScript, Vite
@@ -61,8 +85,12 @@ cd apps/backend && uv venv && uv pip install -r requirements.txt
 # Frontend (from apps/frontend/)
 cd apps/frontend && npm install
 
-# Set up OAuth token
-claude setup-token
+# Set up LLM provider (OpenAI-first — no Anthropic account needed)
+# apps/backend/.env: OPENAI_COMPATIBLE_API_KEY=sk-xxxxxxxx
+# Optional custom endpoint: OPENAI_COMPATIBLE_BASE_URL=https://api.openai.com
+
+# Optional Claude path (needs the optional dependency):
+# uv pip install -r requirements-claude.txt && claude setup-token
 # Add to apps/backend/.env: CLAUDE_CODE_OAUTH_TOKEN=your-token
 ```
 
@@ -285,44 +313,38 @@ Three-layer defense:
 
 Security profile cached in `.magestic-ai-security.json`.
 
-### Claude Agent SDK Integration
+### LLM Provider Integration (OpenAI-first)
 
-**CRITICAL: MagesticAI uses the Claude Agent SDK for ALL AI interactions. Never use the Anthropic API directly.**
+**All AI interactions go through the provider abstraction in `apps/backend/providers/` — never use the Anthropic API directly. Claude Agent SDK is an optional path, not the default.**
 
-**Client Location:** `apps/backend/core/client.py`
+**Client Location:** `apps/backend/providers/factory.py` (`create_llm_client()`), Claude path in `apps/backend/core/client.py`
 
-The `create_client()` function creates a configured `ClaudeSDKClient` instance with:
-- Multi-layered security (sandbox, permissions, security hooks)
-- Agent-specific tool permissions (planner, coder, qa_reviewer, qa_fixer)
-- Dynamic MCP server integration based on project capabilities
-- Extended thinking token budget control
+`create_llm_client()` returns a client matching the model string's provider:
+- Claude models → configured `ClaudeSDKClient` (security hooks, tool permissions, MCP integration, thinking budget) via `core.client.create_client()`
+- Everything else → the matching provider client (`get_provider()` + extra kwargs from `get_provider_extra_kwargs()`)
+
+Both expose the same duck-typed interface (`query()`, `receive_response()`), so agent runners work with either backend.
 
 **Example usage in agents:**
 ```python
-from core.client import create_client
+from providers.factory import create_llm_client
 
-# Create SDK client (NOT raw Anthropic API client)
-client = create_client(
+# Works with any provider — model string routes the backend
+client = create_llm_client(
     project_dir=project_dir,
     spec_dir=spec_dir,
-    model="claude-sonnet-4-5-20250929",
+    model="openai:gpt-4o-mini",     # default; or claude-sonnet-4-5-20250929 (needs optional SDK)
     agent_type="coder",
-    max_thinking_tokens=None  # or 5000/10000/16000
-)
-
-# Run agent session
-response = client.create_agent_session(
-    name="coder-agent-session",
-    starting_message="Implement the authentication feature"
+    max_thinking_tokens=None        # or 5000/10000/16000
 )
 ```
 
-**Why use the SDK:**
-- Pre-configured security (sandbox, allowlists, hooks)
+**Why use the abstraction:**
+- Pre-configured security (sandbox, allowlists, hooks) on the Claude path
 - Automatic MCP server integration (Context7, Linear, Graphiti, Puppeteer)
 - Tool permissions based on agent role
 - Session management and recovery
-- Unified API across all agent types
+- Unified API across all agent types and providers
 
 **Where to find working examples:**
 - `apps/backend/agents/planner.py` - Planner agent

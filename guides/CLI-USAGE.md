@@ -19,9 +19,9 @@ This guide covers command-line usage for power users, headless server operations
 ## Prerequisites
 
 - **Python 3.12+**
-- **Claude Code CLI** (`npm install -g @anthropic-ai/claude-code`)
 - **Git** (for repository operations)
-- **Claude Code OAuth Token** (run `claude setup-token` to obtain)
+- **An OpenAI-compatible LLM API key** (OpenAI, or local/self-hosted endpoints) — the CLI works OpenAI-first out of the box
+- *(Optional, Claude path only:)* **Claude Code CLI** (`npm install -g @anthropic-ai/claude-code`) and **Claude Code OAuth Token** (run `claude setup-token` to obtain)
 
 ### Installing Python 3.12+
 
@@ -234,8 +234,10 @@ python validate_spec.py --spec-dir .magestic-ai/specs/001-feature --checkpoint a
 
 | Variable | Required | Description |
 |----------|----------|-------------|
-| `CLAUDE_CODE_OAUTH_TOKEN` | Yes | OAuth token from `claude setup-token` |
-| `AUTO_BUILD_MODEL` | No | Model override (default: claude-opus-4-5-20251101) |
+| `OPENAI_COMPATIBLE_API_KEY` | No* | API key for the default OpenAI provider (*one LLM credential is required unless you use saved endpoints/another provider) |
+| `OPENAI_COMPATIBLE_BASE_URL` | No | OpenAI-compatible endpoint (default: `https://api.openai.com`) |
+| `CLAUDE_CODE_OAUTH_TOKEN` | No | OAuth token from `claude setup-token` (optional Claude path only) |
+| `AUTO_BUILD_MODEL` | No | Model override (default: `openai:gpt-4o-mini`) |
 | `GRAPHITI_ENABLED` | No | Enable Graphiti memory system (default: true) |
 
 ---

@@ -359,18 +359,23 @@ cp .env.example .env
 
 ### Configuration (.env)
 
-The backend requires authentication with Claude Code:
+The backend works OpenAI-first — set an OpenAI-compatible API key. The
+Claude path is optional (see `.env.example`).
 
 ```bash
-# Required: Claude Code OAuth Token
-CLAUDE_CODE_OAUTH_TOKEN=your-oauth-token-here
+# Recommended: OpenAI-compatible endpoint (works out of the box)
+# OPENAI_COMPATIBLE_API_KEY=sk-xxxxxxxx
+# OPENAI_COMPATIBLE_BASE_URL=https://api.openai.com  # or LM Studio / vLLM / OpenRouter
+
+# Optional (Claude path): Claude Code OAuth Token
+# CLAUDE_CODE_OAUTH_TOKEN=your-oauth-token-here
 # Get your token: claude setup-token
 
-# Optional: Custom API endpoint (for proxies)
+# Optional: Custom API endpoint (for Claude proxies)
 # ANTHROPIC_BASE_URL=http://127.0.0.1:3456
 
-# Optional: Model override
-# AUTO_BUILD_MODEL=claude-opus-4-5-20251101
+# Optional: Model override (default: openai:gpt-4o-mini)
+# AUTO_BUILD_MODEL=openai:gpt-4o-mini
 
 # Debug mode
 DEBUG=true
@@ -842,9 +847,11 @@ app.include_router(new_feature.router)
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `CLAUDE_CODE_OAUTH_TOKEN` | Required | Claude Code authentication |
-| `ANTHROPIC_BASE_URL` | - | Custom API endpoint |
-| `AUTO_BUILD_MODEL` | `claude-opus-4-5-20251101` | Model override |
+| `OPENAI_COMPATIBLE_API_KEY` | No* | API key for the default OpenAI provider |
+| `OPENAI_COMPATIBLE_BASE_URL` | `https://api.openai.com` | OpenAI-compatible endpoint |
+| `CLAUDE_CODE_OAUTH_TOKEN` | No | Claude Code authentication (optional path) |
+| `ANTHROPIC_BASE_URL` | - | Custom Claude API endpoint |
+| `AUTO_BUILD_MODEL` | `openai:gpt-4o-mini` | Model override |
 | `DEBUG` | `false` | Enable debug logging |
 | `DEBUG_LEVEL` | `1` | Debug verbosity (1-3) |
 | `DEBUG_LOG_FILE` | - | Log file path |

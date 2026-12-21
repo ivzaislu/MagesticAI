@@ -93,14 +93,34 @@ cp apps/backend/.env.example apps/backend/.env
 nano apps/backend/.env
 ```
 
-### Authentication (Required)
+### LLM Provider (OpenAI-first)
 
 ```bash
 # =============================================================================
-# AUTHENTICATION (REQUIRED)
+# LLM PROVIDER (OpenAI-first)
 # =============================================================================
 
-# Option 1: OAuth Token (Recommended)
+# OpenAI-compatible endpoint for the "openai:" prefix.
+# Defaults to https://api.openai.com — point it at LM Studio, vLLM,
+# OpenRouter, LiteLLM, etc. to use a different backend.
+# OPENAI_COMPATIBLE_BASE_URL=https://api.openai.com
+
+# API key for the OpenAI-compatible endpoint.
+# OPENAI_COMPATIBLE_API_KEY=sk-xxxxxxxx
+# OPENAI_API_KEY=sk-xxxxxxxx   (alias, also used by Graphiti memory)
+```
+
+### Claude Authentication (Optional — optional Claude path only)
+
+```bash
+# =============================================================================
+# CLAUDE AGENT SDK (OPTIONAL)
+# =============================================================================
+# The Claude Agent SDK path is OPTIONAL in this fork. Install with:
+#   pip install -r apps/backend/requirements-claude.txt
+# Everything above works without it.
+
+# Option 1: OAuth Token (Recommended for the Claude path)
 # Run `claude setup-token` to obtain from Claude Code CLI
 CLAUDE_CODE_OAUTH_TOKEN=your-oauth-token-here
 
@@ -108,7 +128,7 @@ CLAUDE_CODE_OAUTH_TOKEN=your-oauth-token-here
 # ANTHROPIC_AUTH_TOKEN=sk-zcf-x-ccr
 ```
 
-> **Important:** Direct API keys (`ANTHROPIC_API_KEY`) are NOT supported to prevent silent billing. Always use OAuth tokens.
+> **Important:** For the optional Claude agent path, direct API keys (`ANTHROPIC_API_KEY`) are NOT supported to prevent silent billing — always use OAuth tokens. The OpenAI-compatible path uses plain API keys as above.
 
 ### Custom API Endpoint (Optional)
 
@@ -755,8 +775,10 @@ Available models:
 
 | Variable | Required | Default | Description |
 |----------|----------|---------|-------------|
-| `CLAUDE_CODE_OAUTH_TOKEN` | Yes* | - | OAuth token for Claude |
-| `ANTHROPIC_AUTH_TOKEN` | Yes* | - | Enterprise auth token (CCR) |
+| `OPENAI_COMPATIBLE_API_KEY` | No* | - | API key for the default `openai:` provider (*required unless you use another provider or saved endpoints) |
+| `OPENAI_COMPATIBLE_BASE_URL` | No | `https://api.openai.com` | OpenAI-compatible endpoint (LM Studio, vLLM, OpenRouter, LiteLLM…) |
+| `CLAUDE_CODE_OAUTH_TOKEN` | No* | - | OAuth token for Claude (*optional Claude path only*) |
+| `ANTHROPIC_AUTH_TOKEN` | No* | - | Enterprise auth token (CCR) |
 | `ANTHROPIC_BASE_URL` | No | - | Custom API endpoint |
 | `AUTO_BUILD_MODEL` | No | `claude-opus-4-5-20251101` | Default model |
 | `DEFAULT_BRANCH` | No | Auto-detect | Base branch for worktrees |

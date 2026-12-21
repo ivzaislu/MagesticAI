@@ -108,9 +108,12 @@ RUN mkdir -p /home/magesticai/.npm-global && \
 RUN python3 -m venv /home/projects/MagesticAI/.venv
 
 # Install both requirements into the same venv
+# (requirements-claude.txt adds the OPTIONAL Claude Agent SDK path;
+# the stack runs OpenAI-first without it)
 RUN /home/projects/MagesticAI/.venv/bin/pip install --no-cache-dir \
     -r /home/projects/MagesticAI/apps/web-server/requirements.txt \
-    -r /home/projects/MagesticAI/apps/backend/requirements.txt
+    -r /home/projects/MagesticAI/apps/backend/requirements.txt \
+    -r /home/projects/MagesticAI/apps/backend/requirements-claude.txt
 
 # Git config (required for worktree operations inside the container)
 RUN git config --global user.name "MagesticAI" && \
