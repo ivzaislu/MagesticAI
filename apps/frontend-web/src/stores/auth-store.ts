@@ -5,6 +5,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { getAuthToken, setAuthToken, clearAuthToken } from '../lib/auth';
+import { wsManager } from '../lib/websocket';
 
 interface AuthState {
   isAuthenticated: boolean;
@@ -40,6 +41,9 @@ export const useAuthStore = create<AuthState>()(
 
           if (response.ok) {
             setAuthToken(token);
+            // Re-establish the global events WebSocket with the new token:
+            // it may have been rejected (4001) before login succeeded.
+            wsManager.reconnect('/ws/events');
             set({ isAuthenticated: true, isLoading: false });
             return true;
           } else {

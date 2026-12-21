@@ -529,7 +529,7 @@ export async function loadCommitsPreview(projectId: string): Promise<void> {
   }
 }
 
-export function generateChangelog(projectId: string): void {
+export async function generateChangelog(projectId: string): Promise<void> {
   const store = useChangelogStore.getState();
 
   // DEBUG: Log version value to troubleshoot missing version issue
@@ -591,13 +591,14 @@ export function generateChangelog(projectId: string): void {
     customInstructions: store.customInstructions || undefined
   };
 
+  let request: Parameters<typeof window.API.generateChangelog>[0];
   if (store.sourceMode === 'tasks') {
-    window.API.generateChangelog({
+    request = {
       ...baseRequest,
       taskIds: store.selectedTaskIds
-    });
+    };
   } else if (store.sourceMode === 'git-history') {
-    window.API.generateChangelog({
+    request = {
       ...baseRequest,
       gitHistory: {
         type: store.gitHistoryType,
@@ -610,9 +611,9 @@ export function generateChangelog(projectId: string): void {
         toTag: store.gitHistoryToTag || undefined,
         includeMergeCommits: store.includeMergeCommits
       }
-    });
+    };
   } else if (store.sourceMode === 'branch-diff') {
-    window.API.generateChangelog({
+    request = {
       ...baseRequest,
       branchDiff: {
         baseBranch: store.baseBranch,
@@ -620,7 +621,28 @@ export function generateChangelog(projectId: string): void {
         baseBranchRef: store.baseBranchRef || store.baseBranch,
         compareBranchRef: store.compareBranchRef || store.compareBranch
       }
-    });
+    };
+  } else {
+    store.setError(`Unknown source mode: ${store.sourceMode}`);
+    store.setIsGenerating(false);
+    return;
+  }
+
+  // Await the start of generation so failures (e.g. "already running",
+  // network errors) reset the UI instead of hanging at 0% forever.
+  // Progress/completion still arrive via WebSocket events.
+  try {
+    const result = await window.API.generateChangelog(request);
+    if (result.success === false) {
+      store.setError(result.error || 'Failed to start changelog generation');
+      store.setIsGenerating(false);
+      return;
+    }
+  } catch (error) {
+    store.setError(
+      error instanceof Error ? error.message : 'Failed to start changelog generation'
+    );
+    store.setIsGenerating(false);
   }
 }
 

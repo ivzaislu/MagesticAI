@@ -19,7 +19,7 @@ class WebSocketManager {
   private connections: Map<string, WebSocketConnection> = new Map();
   private onConnectHandlers: Map<string, Set<ConnectionHandler>> = new Map();
   private onDisconnectHandlers: Map<string, Set<ConnectionHandler>> = new Map();
-  private maxReconnectAttempts = 5;
+  private maxReconnectDelay = 30000;
   private reconnectDelay = 1000;
 
   /**
@@ -60,10 +60,16 @@ class WebSocketManager {
       console.log(`[WebSocket] Disconnected: ${endpoint}`, event.code, event.reason);
       this.onDisconnectHandlers.get(endpoint)?.forEach((h) => h());
 
-      // Attempt reconnect for non-normal closures
-      if (event.code !== 1000 && connection.reconnectAttempts < this.maxReconnectAttempts) {
+      // Attempt reconnect for non-normal closures. Retries continue
+      // indefinitely (with exponential backoff capped at maxReconnectDelay)
+      // so channels rejected before authentication (e.g. 4001 before login)
+      // recover once a valid token becomes available.
+      if (event.code !== 1000) {
         connection.reconnectAttempts++;
-        const delay = this.reconnectDelay * Math.pow(2, connection.reconnectAttempts - 1);
+        const delay = Math.min(
+          this.reconnectDelay * Math.pow(2, connection.reconnectAttempts - 1),
+          this.maxReconnectDelay
+        );
         console.log(`[WebSocket] Reconnecting in ${delay}ms (attempt ${connection.reconnectAttempts})`);
         connection.reconnectTimeout = setTimeout(() => {
           this.connections.delete(endpoint);
@@ -85,7 +91,9 @@ class WebSocketManager {
    */
   subscribe(endpoint: string, handler: MessageHandler): () => void {
     let connection = this.connections.get(endpoint);
-    if (!connection) {
+    // Replace dead connections (e.g. after exhausted/failed reconnects)
+    // so new subscribers always get a live socket.
+    if (!connection || connection.ws.readyState === WebSocket.CLOSED) {
       this.connect(endpoint);
       connection = this.connections.get(endpoint)!;
     }
@@ -157,6 +165,26 @@ class WebSocketManager {
   isConnected(endpoint: string): boolean {
     const connection = this.connections.get(endpoint);
     return connection?.ws.readyState === WebSocket.OPEN;
+  }
+
+  /**
+   * Force a fresh connection for an endpoint
+   * (e.g. after the auth token changed and previous sockets were rejected)
+   */
+  reconnect(endpoint: string): void {
+    const existing = this.connections.get(endpoint);
+    if (existing) {
+      if (existing.reconnectTimeout) {
+        clearTimeout(existing.reconnectTimeout);
+      }
+      try {
+        existing.ws.close(1000, 'Reconnect');
+      } catch {
+        // Socket may already be dead
+      }
+      this.connections.delete(endpoint);
+    }
+    this.connect(endpoint);
   }
 
   /**

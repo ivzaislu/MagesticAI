@@ -172,7 +172,7 @@ export function useChangelog() {
 
   const handleGenerate = () => {
     if (selectedProjectId) {
-      generateChangelog(selectedProjectId);
+      void generateChangelog(selectedProjectId);
     }
   };
 
