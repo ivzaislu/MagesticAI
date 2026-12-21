@@ -42,6 +42,7 @@ export const SUBTASK_STATUS_COLORS: Record<string, string> = {
   pending: 'bg-muted',
   in_progress: 'bg-info',
   completed: 'bg-success',
+  blocked: 'bg-warning',
   failed: 'bg-destructive'
 };
 

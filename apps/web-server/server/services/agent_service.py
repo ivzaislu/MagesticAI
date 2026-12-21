@@ -1190,7 +1190,11 @@ class AgentService:
                             preserved_reason = main_plan.get("reviewReason")
 
                             # Build map of main spec subtask statuses
-                            STATUS_ORDER = {"pending": 0, "in_progress": 1, "completed": 2, "failed": 2}
+                            # Ranks guard against status regressions on merge:
+                            # higher rank wins. "blocked" ranks above "pending"
+                            # so an environment-blocked subtask is not silently
+                            # reset by a stale worktree copy.
+                            STATUS_ORDER = {"pending": 0, "blocked": 1, "in_progress": 1, "completed": 2, "failed": 2}
                             main_subtask_statuses = {}
                             for phase in main_plan.get("phases", []):
                                 for subtask in phase.get("subtasks", []):

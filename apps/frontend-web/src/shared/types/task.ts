@@ -14,7 +14,8 @@ export type TaskStatus = 'backlog' | 'in_progress' | 'ai_review' | 'human_review
 // - 'plan_review': Spec/plan created and awaiting approval before coding starts
 export type ReviewReason = 'completed' | 'errors' | 'qa_rejected' | 'plan_review';
 
-export type SubtaskStatus = 'pending' | 'in_progress' | 'completed' | 'failed';
+// Keep in sync with backend SubtaskStatus (implementation_plan/enums.py)
+export type SubtaskStatus = 'pending' | 'in_progress' | 'completed' | 'blocked' | 'failed';
 
 // Re-exported from constants - single source of truth
 export type ExecutionPhase = ExecutionPhaseType;

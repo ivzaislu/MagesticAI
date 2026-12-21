@@ -60,7 +60,9 @@ class Subtask(BaseModel):
     id: str
     title: str
     description: str | None = None
-    status: Literal["pending", "in_progress", "completed", "failed"] = "pending"
+    # Backend SubtaskStatus enum (implementation_plan/enums.py): pending,
+    # in_progress, completed, blocked, failed. Keep in sync with it.
+    status: Literal["pending", "in_progress", "completed", "blocked", "failed"] = "pending"
     files: list[str] = Field(default_factory=list)  # Files affected by this subtask
     verification: SubtaskVerification | None = None  # How to verify completion
 
@@ -583,7 +585,13 @@ def load_spec_metadata(spec_dir: Path) -> dict:
                         id=st.get("id", str(i)),
                         title=st.get("title") or st.get("description", f"Subtask {i+1}")[:80],
                         description=st.get("description") or st.get("notes"),
-                        status=st.get("status", "pending"),
+                        # Defensive: never 500 on an unexpected status value
+                        # (the backend may add new SubtaskStatus members).
+                        status=st.get("status", "pending")
+                        if st.get("status") in (
+                            "pending", "in_progress", "completed", "blocked", "failed"
+                        )
+                        else "pending",
                         files=files,
                         verification=verification,
                     ))
