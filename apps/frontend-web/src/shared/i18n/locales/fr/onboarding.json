@@ -2,7 +2,7 @@
   "wizard": {
     "title": "Assistant de configuration",
     "description": "Configurez votre environnement MagesticAI en quelques étapes simples",
-    "helpText": "Cet assistant vous aidera à configurer votre environnement en quelques étapes. Vous pouvez configurer votre token OAuth Claude, activer les fonctionnalités de mémoire et créer votre première tâche."
+    "helpText": "Cet assistant vous aidera à configurer votre environnement en quelques étapes. Vous pouvez connecter un serveur compatible OpenAI ou Claude, configurer les fonctionnalités de mémoire et créer votre première tâche."
   },
   "welcome": {
     "title": "Bienvenue sur MagesticAI",
@@ -12,7 +12,7 @@
     "features": {
       "aiPowered": {
         "title": "Développement assisté par IA",
-        "description": "Générez du code et construisez des fonctionnalités avec les agents Claude Code"
+        "description": "Générez du code et construisez des fonctionnalités avec des agents IA"
       },
       "specDriven": {
         "title": "Workflow basé sur les specs",
@@ -32,7 +32,34 @@
     "title": "Authentification Claude",
     "description": "Connectez votre compte Claude pour activer les fonctionnalités IA",
     "keychainTitle": "Stockage sécurisé",
-    "keychainDescription": "Vos jetons sont chiffrés à l'aide du trousseau de clés de votre système. Une demande de mot de passe macOS peut apparaître — cliquez sur « Toujours autoriser » pour ne plus la revoir."
+    "keychainDescription": "Vos jetons sont chiffrés à l'aide du trousseau de clés de votre système. Une demande de mot de passe macOS peut apparaître — cliquez sur « Toujours autoriser » pour ne plus la revoir.",
+    "configureTitle": "Configurer l'authentification Claude",
+    "subtitle": "Ajoutez vos comptes Claude pour activer les fonctionnalités IA",
+    "multiAccountInfo": "Ajoutez plusieurs abonnements Claude pour basculer automatiquement entre eux lorsque vous atteignez les limites de débit.",
+    "noAccounts": "Aucun compte configuré pour l'instant",
+    "badgeDefault": "Par défaut",
+    "badgeActive": "Actif",
+    "badgeAuthenticated": "Authentifié",
+    "badgeAuthenticating": "Authentification...",
+    "badgeNeedsAuth": "Authentification requise",
+    "signIn": "Se connecter",
+    "setActive": "Définir comme actif",
+    "hideToken": "Masquer la saisie du jeton",
+    "showToken": "Saisir le jeton manuellement",
+    "renameProfile": "Renommer le profil",
+    "deleteProfile": "Supprimer le profil",
+    "terminalAuthPrompt": "Terminez l'authentification dans le terminal ci-dessous",
+    "terminalAuthHint": "Suivez les instructions dans le terminal. Si un lien apparaît, cliquez sur le bouton ci-dessous pour l'ouvrir.",
+    "openAuthLink": "Ouvrir le lien d'authentification",
+    "waitingAuth": "En attente de la fin de l'authentification...",
+    "manualTokenTitle": "Saisie manuelle du jeton",
+    "manualTokenHintBefore": "Exécutez ",
+    "manualTokenHintAfter": " pour obtenir votre jeton",
+    "tokenPlaceholder": "sk-ant-oat01-...",
+    "emailPlaceholder": "E-mail (facultatif, pour l'affichage)",
+    "saveToken": "Enregistrer le jeton",
+    "accountNamePlaceholder": "Nom du compte (ex. : Travail, Personnel)",
+    "authenticatedSuccess": "Vous avez au moins un compte Claude authentifié. Vous pouvez passer à l'étape suivante."
   },
   "memory": {
     "title": "Mémoire",
@@ -169,6 +196,35 @@
     "success": "Connexion réussie ! Le serveur est accessible.",
     "failed": "Connexion échouée. Veuillez vérifier l'URL et la clé API.",
     "continueButton": "Continuer",
+    "skip": "Passer pour l'instant"
+  },
+  "authChoice": {
+    "title": "Choisissez votre méthode d'authentification",
+    "subtitle": "Sélectionnez la méthode d'authentification avec Claude. Vous pouvez la modifier plus tard dans les paramètres.",
+    "oauthTitle": "Se connecter avec Anthropic",
+    "oauthDescription": "Utilisez votre compte Anthropic pour vous authentifier. Flux OAuth simple et sécurisé.",
+    "apiKeyTitle": "Utiliser une clé API personnalisée",
+    "apiKeyDescription": "Apportez votre propre clé API depuis Anthropic ou un fournisseur d'API compatible.",
+    "info": "Les deux options offrent un accès complet aux fonctionnalités de Claude Code. Choisissez selon vos préférences.",
+    "skip": "Passer pour l'instant"
+  },
+  "claudeOAuthFlow": {
+    "title": "S'authentifier avec Claude",
+    "intro": "MagesticAI nécessite une authentification Claude AI pour les fonctionnalités IA comme l'automatisation des tâches et les Insights.",
+    "browserHint": "Cela ouvrira une fenêtre du navigateur pour vous authentifier avec votre compte Claude. Vos identifiants sont stockés de manière sécurisée et sont valides 1 an.",
+    "authenticatingTitle": "Authentification...",
+    "terminalOpened": "Une fenêtre de terminal a été ouverte. Veuillez terminer l'authentification dans votre navigateur.",
+    "whatsHappening": "Ce qui se passe :",
+    "step1": "Un terminal s'est ouvert et a exécuté",
+    "step2": "Votre navigateur devrait s'ouvrir pour vous authentifier avec Claude",
+    "step3": "Terminez le flux OAuth dans votre navigateur",
+    "step4": "Le terminal affichera votre jeton (commence par sk-ant-oat01-...)",
+    "step5": "Magestic AI le détectera et l'enregistrera automatiquement",
+    "successTitle": "Authentification réussie !",
+    "connectedAs": "Connecté en tant que {{email}}",
+    "credentialsSaved": "Vos identifiants Claude ont été enregistrés",
+    "featuresReady": "Vous pouvez maintenant utiliser toutes les fonctionnalités de MagesticAI",
+    "failedTitle": "Échec de l'authentification",
     "skip": "Passer pour l'instant"
   },
   "ollama": {

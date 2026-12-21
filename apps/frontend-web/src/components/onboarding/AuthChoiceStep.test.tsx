@@ -58,6 +58,29 @@ vi.mock('../settings/ProfileEditDialog', () => ({
   }
 }));
 
+// Mock react-i18next to avoid initialization issues
+vi.mock('react-i18next', () => ({
+  useTranslation: () => ({
+    t: (key: string) => {
+      // Return the key itself or provide specific translations
+      // Keys are without namespace since component uses useTranslation('onboarding')
+      const translations: Record<string, string> = {
+        'authChoice.title': 'Choose Your Authentication Method',
+        'authChoice.subtitle': 'Select how you want to authenticate',
+        'authChoice.oauthTitle': 'Sign in with Anthropic',
+        'authChoice.oauthDescription': 'Use your Anthropic account to authenticate. Simple and secure OAuth flow.',
+        'authChoice.apiKeyTitle': 'Use Custom API Key',
+        'authChoice.apiKeyDescription': 'Bring your own API key from Anthropic or a compatible API provider.',
+        'authChoice.info': 'Both options provide full access to Claude Code features. Choose based on your preference.',
+        'authChoice.skip': 'Skip for now'
+      };
+      return translations[key] || key;
+    },
+    i18n: { language: 'en' }
+  }),
+  Trans: ({ children }: { children: React.ReactNode }) => children
+}));
+
 describe('AuthChoiceStep', () => {
   beforeEach(() => {
     vi.clearAllMocks();

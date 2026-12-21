@@ -55,20 +55,20 @@ export function LLMProvidersPage({ isOpen }: LLMProvidersPageProps) {
     >
       <div className="space-y-3">
         <Panel
-          icon={<Cloud className="h-4 w-4" />}
-          title={t('sections.llmProvider.cloudAgents.title')}
-          description={t('sections.llmProvider.cloudAgents.description')}
-          defaultOpen
-        >
-          <LLMAccountsSettings isOpen={isOpen} />
-        </Panel>
-
-        <Panel
           icon={<Server className="h-4 w-4" />}
           title={t('sections.llmProvider.openaiCompatible.title')}
           description={t('sections.llmProvider.openaiCompatible.description')}
+          defaultOpen
         >
           <OpenAIEndpointsSection isOpen={isOpen} />
+        </Panel>
+
+        <Panel
+          icon={<Cloud className="h-4 w-4" />}
+          title={t('sections.llmProvider.cloudAgents.title')}
+          description={t('sections.llmProvider.cloudAgents.description')}
+        >
+          <LLMAccountsSettings isOpen={isOpen} />
         </Panel>
       </div>
     </SettingsSection>

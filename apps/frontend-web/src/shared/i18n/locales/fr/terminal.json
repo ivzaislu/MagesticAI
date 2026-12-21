@@ -1,4 +1,23 @@
 {
+  "grid": {
+    "title": "Terminaux d'agents",
+    "emptyDescription": "Lancez plusieurs terminaux pour exécuter des agents IA en parallèle.",
+    "emptyHintBefore": "Utilisez ",
+    "emptyHintAfter": " pour créer un nouveau terminal.",
+    "newTerminal": "Nouveau Terminal",
+    "history": "Historique",
+    "restoreSessions": "Restaurer les sessions depuis...",
+    "openClaudeAll": "Ouvrir Claude All",
+    "files": "Fichiers",
+    "terminalsCount": "{{count}} / 12 terminaux"
+  },
+  "terminal": {
+    "dropToInsertPath": "Déposer pour insérer le chemin",
+    "openIdeFailedTitle": "Échec de l'ouverture de l'IDE",
+    "openIdeFailedFallback": "Impossible de lancer l'IDE",
+    "defaultTitle": "Terminal"
+  },
+  "renameHint": "Double-cliquez pour renommer",
   "worktree": {
     "create": "Worktree",
     "createNew": "+ Nouveau Worktree",

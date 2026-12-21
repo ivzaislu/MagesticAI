@@ -31,6 +31,7 @@ import { useTaskStore, loadTasks } from './stores/task-store';
 import { useSettingsStore, loadSettings } from './stores/settings-store';
 import { useAuthStore } from './stores/auth-store';
 import { useIpcListeners } from './hooks/useIpc';
+import { apiRequest } from './lib/api-client';
 import { UI_SCALE_MIN, UI_SCALE_MAX, UI_SCALE_DEFAULT } from './shared/constants';
 import type { Task, Project } from './shared/types';
 
@@ -113,23 +114,27 @@ function AuthenticatedApp() {
     loadSettings();
   }, []);
 
-  // Trigger onboarding only if CLI not installed or auth token missing
+  // Trigger onboarding only if no LLM provider is configured
+  // (Claude CLI + auth token, or at least one OpenAI-compatible endpoint)
   useEffect(() => {
     if (settings.onboardingCompleted !== false) return;
 
     // Check actual setup status before showing wizard
     const checkSetup = async () => {
       try {
-        const [versionResult, authResult] = await Promise.all([
+        const [versionResult, authResult, endpointsResult] = await Promise.all([
           window.API?.checkClaudeCodeVersion?.() ?? { success: false },
           window.API?.getAuthStatus?.() ?? { success: false },
+          apiRequest<unknown[]>('/llm-endpoints'),
         ]);
 
         const cliInstalled = versionResult.success && versionResult.data?.installed;
         const hasToken = authResult.success && authResult.data?.hasToken;
+        // OpenAI-first: any saved LLM endpoint counts as a configured provider
+        const hasEndpoints = Array.isArray(endpointsResult.data) && endpointsResult.data.length > 0;
 
-        if (cliInstalled && hasToken) {
-          // Everything is set up — skip wizard and mark as completed
+        if ((cliInstalled && hasToken) || hasEndpoints) {
+          // An LLM provider is ready — skip wizard and mark as completed
           const { updateSettings } = useSettingsStore.getState();
           updateSettings({ onboardingCompleted: true });
           window.API?.saveSettings?.({ onboardingCompleted: true });

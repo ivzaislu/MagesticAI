@@ -46,7 +46,7 @@ interface OAuthStepProps {
  * 2. Manual token entry — paste token from CLI
  */
 export function OAuthStep({ onNext, onBack, onSkip }: OAuthStepProps) {
-  const { t } = useTranslation('onboarding');
+  const { t } = useTranslation(['onboarding', 'common']);
 
   // Claude Profiles state
   const [claudeProfiles, setClaudeProfiles] = useState<ClaudeProfile[]>([]);
@@ -346,10 +346,10 @@ export function OAuthStep({ onNext, onBack, onSkip }: OAuthStepProps) {
             </div>
           </div>
           <h1 className="text-2xl font-bold text-foreground tracking-tight">
-            Configure Claude Authentication
+            {t('oauth.configureTitle')}
           </h1>
           <p className="mt-2 text-muted-foreground">
-            Add your Claude accounts to enable AI features
+            {t('oauth.subtitle')}
           </p>
         </div>
 
@@ -381,7 +381,7 @@ export function OAuthStep({ onNext, onBack, onSkip }: OAuthStepProps) {
                   <Info className="h-5 w-5 text-info shrink-0 mt-0.5" />
                   <div className="flex-1">
                     <p className="text-sm text-muted-foreground">
-                      Add multiple Claude subscriptions to automatically switch between them when you hit rate limits.
+                      {t('oauth.multiAccountInfo')}
                     </p>
                   </div>
                 </div>
@@ -411,7 +411,7 @@ export function OAuthStep({ onNext, onBack, onSkip }: OAuthStepProps) {
             <div className="rounded-lg bg-muted/30 border border-border p-4">
               {claudeProfiles.length === 0 ? (
                 <div className="rounded-lg border border-dashed border-border p-4 text-center mb-4">
-                  <p className="text-sm text-muted-foreground">No accounts configured yet</p>
+                  <p className="text-sm text-muted-foreground">{t('oauth.noAccounts')}</p>
                 </div>
               ) : (
                 <div className="space-y-2 mb-4">
@@ -468,27 +468,27 @@ export function OAuthStep({ onNext, onBack, onSkip }: OAuthStepProps) {
                                   <div className="flex items-center gap-2 flex-wrap">
                                     <span className="text-sm font-medium text-foreground">{profile.name}</span>
                                     {profile.isDefault && (
-                                      <span className="text-xs bg-muted px-1.5 py-0.5 rounded">Default</span>
+                                      <span className="text-xs bg-muted px-1.5 py-0.5 rounded">{t('oauth.badgeDefault')}</span>
                                     )}
                                     {profile.id === activeProfileId && (
                                       <span className="text-xs bg-primary/20 text-primary px-1.5 py-0.5 rounded flex items-center gap-1">
                                         <Star className="h-3 w-3" />
-                                        Active
+                                        {t('oauth.badgeActive')}
                                       </span>
                                     )}
                                     {isAuthenticated ? (
                                       <span className="text-xs bg-success/20 text-success px-1.5 py-0.5 rounded flex items-center gap-1">
                                         <Check className="h-3 w-3" />
-                                        Authenticated
+                                        {t('oauth.badgeAuthenticated')}
                                       </span>
                                     ) : isWaitingForBrowserAuth ? (
                                       <span className="text-xs bg-yellow-500/20 text-yellow-600 dark:text-yellow-400 px-1.5 py-0.5 rounded flex items-center gap-1">
                                         <Loader2 className="h-3 w-3 animate-spin" />
-                                        Authenticating...
+                                        {t('oauth.badgeAuthenticating')}
                                       </span>
                                     ) : (
                                       <span className="text-xs bg-warning/20 text-warning px-1.5 py-0.5 rounded">
-                                        Needs Auth
+                                        {t('oauth.badgeNeedsAuth')}
                                       </span>
                                     )}
                                   </div>
@@ -510,7 +510,7 @@ export function OAuthStep({ onNext, onBack, onSkip }: OAuthStepProps) {
                                     className="gap-1 h-7 text-xs"
                                   >
                                     <Globe className="h-3 w-3" />
-                                    Sign In
+                                    {t('oauth.signIn')}
                                   </Button>
                                 </>
                               )}
@@ -522,7 +522,7 @@ export function OAuthStep({ onNext, onBack, onSkip }: OAuthStepProps) {
                                   className="gap-1 h-7 text-xs"
                                 >
                                   <Check className="h-3 w-3" />
-                                  Set Active
+                                  {t('oauth.setActive')}
                                 </Button>
                               )}
                               <Button
@@ -530,7 +530,7 @@ export function OAuthStep({ onNext, onBack, onSkip }: OAuthStepProps) {
                                 size="icon"
                                 onClick={() => toggleTokenEntry(profile.id)}
                                 className="h-7 w-7 text-muted-foreground hover:text-foreground"
-                                title={expandedTokenProfileId === profile.id ? "Hide token entry" : "Enter token manually"}
+                                title={expandedTokenProfileId === profile.id ? t('oauth.hideToken') : t('oauth.showToken')}
                               >
                                 {expandedTokenProfileId === profile.id ? (
                                   <ChevronDown className="h-3 w-3" />
@@ -543,7 +543,7 @@ export function OAuthStep({ onNext, onBack, onSkip }: OAuthStepProps) {
                                 size="icon"
                                 onClick={() => startEditingProfile(profile)}
                                 className="h-7 w-7 text-muted-foreground hover:text-foreground"
-                                title="Rename profile"
+                                title={t('oauth.renameProfile')}
                               >
                                 <Pencil className="h-3 w-3" />
                               </Button>
@@ -554,7 +554,7 @@ export function OAuthStep({ onNext, onBack, onSkip }: OAuthStepProps) {
                                   onClick={() => handleDeleteProfile(profile.id)}
                                   disabled={deletingProfileId === profile.id}
                                   className="h-7 w-7 text-destructive hover:text-destructive hover:bg-destructive/10"
-                                  title="Delete profile"
+                                  title={t('oauth.deleteProfile')}
                                 >
                                   {deletingProfileId === profile.id ? (
                                     <Loader2 className="h-3 w-3 animate-spin" />
@@ -575,7 +575,7 @@ export function OAuthStep({ onNext, onBack, onSkip }: OAuthStepProps) {
                                 <div className="flex items-center gap-2">
                                   <TerminalIcon className="h-4 w-4 text-yellow-600 dark:text-yellow-400" />
                                   <span className="text-sm font-medium text-foreground">
-                                    Complete authentication in the terminal below
+                                    {t('oauth.terminalAuthPrompt')}
                                   </span>
                                 </div>
                                 <Button
@@ -584,11 +584,11 @@ export function OAuthStep({ onNext, onBack, onSkip }: OAuthStepProps) {
                                   onClick={handleCancelBrowserAuth}
                                   className="h-7 text-xs text-muted-foreground"
                                 >
-                                  Cancel
+                                  {t('common:buttons.cancel')}
                                 </Button>
                               </div>
                               <p className="text-xs text-muted-foreground">
-                                Follow the instructions in the terminal. If a link appears, click the button below to open it.
+                                {t('oauth.terminalAuthHint')}
                               </p>
 
                               {/* Extracted URLs shown as clickable buttons */}
@@ -603,7 +603,7 @@ export function OAuthStep({ onNext, onBack, onSkip }: OAuthStepProps) {
                                       className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md bg-primary text-primary-foreground hover:bg-primary/90 transition-colors"
                                     >
                                       <ExternalLink className="h-3 w-3" />
-                                      Open Auth Link
+                                      {t('oauth.openAuthLink')}
                                     </a>
                                   ))}
                                 </div>
@@ -620,7 +620,7 @@ export function OAuthStep({ onNext, onBack, onSkip }: OAuthStepProps) {
                               <div className="flex items-center gap-2">
                                 <Loader2 className="h-3 w-3 animate-spin text-muted-foreground" />
                                 <span className="text-xs text-muted-foreground">
-                                  Waiting for authentication to complete...
+                                  {t('oauth.waitingAuth')}
                                 </span>
                               </div>
                             </div>
@@ -634,10 +634,10 @@ export function OAuthStep({ onNext, onBack, onSkip }: OAuthStepProps) {
                               <div className="flex items-center justify-between">
                                 <Label className="text-xs font-medium text-muted-foreground flex items-center gap-1.5">
                                   <Key className="h-3 w-3" />
-                                  Manual Token Entry
+                                  {t('oauth.manualTokenTitle')}
                                 </Label>
                                 <span className="text-xs text-muted-foreground">
-                                  Run <code className="px-1 py-0.5 bg-muted rounded font-mono text-xs">claude setup-token</code> to get your token
+                                  {t('oauth.manualTokenHintBefore')}<code className="px-1 py-0.5 bg-muted rounded font-mono text-xs">claude setup-token</code>{t('oauth.manualTokenHintAfter')}
                                 </span>
                               </div>
 
@@ -645,7 +645,7 @@ export function OAuthStep({ onNext, onBack, onSkip }: OAuthStepProps) {
                                 <div className="relative">
                                   <Input
                                     type={showManualToken ? 'text' : 'password'}
-                                    placeholder="sk-ant-oat01-..."
+                                    placeholder={t('oauth.tokenPlaceholder')}
                                     value={manualToken}
                                     onChange={(e) => setManualToken(e.target.value)}
                                     className="pr-10 font-mono text-xs h-8"
@@ -661,7 +661,7 @@ export function OAuthStep({ onNext, onBack, onSkip }: OAuthStepProps) {
 
                                 <Input
                                   type="email"
-                                  placeholder="Email (optional, for display)"
+                                  placeholder={t('oauth.emailPlaceholder')}
                                   value={manualTokenEmail}
                                   onChange={(e) => setManualTokenEmail(e.target.value)}
                                   className="text-xs h-8"
@@ -675,7 +675,7 @@ export function OAuthStep({ onNext, onBack, onSkip }: OAuthStepProps) {
                                   onClick={() => toggleTokenEntry(profile.id)}
                                   className="h-7 text-xs"
                                 >
-                                  Cancel
+                                  {t('common:buttons.cancel')}
                                 </Button>
                                 <Button
                                   size="sm"
@@ -688,7 +688,7 @@ export function OAuthStep({ onNext, onBack, onSkip }: OAuthStepProps) {
                                   ) : (
                                     <Check className="h-3 w-3" />
                                   )}
-                                  Save Token
+                                  {t('oauth.saveToken')}
                                 </Button>
                               </div>
                             </div>
@@ -703,7 +703,7 @@ export function OAuthStep({ onNext, onBack, onSkip }: OAuthStepProps) {
               {/* Add new account input */}
               <div className="flex items-center gap-2">
                 <Input
-                  placeholder="Account name (e.g., Work, Personal)"
+                  placeholder={t('oauth.accountNamePlaceholder')}
                   value={newProfileName}
                   onChange={(e) => setNewProfileName(e.target.value)}
                   className="flex-1 h-8 text-sm"
@@ -724,7 +724,7 @@ export function OAuthStep({ onNext, onBack, onSkip }: OAuthStepProps) {
                   ) : (
                     <Plus className="h-3 w-3" />
                   )}
-                  Add
+                  {t('common:buttons.add')}
                 </Button>
               </div>
             </div>
@@ -736,7 +736,7 @@ export function OAuthStep({ onNext, onBack, onSkip }: OAuthStepProps) {
                   <div className="flex items-start gap-3">
                     <CheckCircle2 className="h-5 w-5 text-success shrink-0 mt-0.5" />
                     <p className="text-sm text-success">
-                      You have at least one authenticated Claude account. You can continue to the next step.
+                      {t('oauth.authenticatedSuccess')}
                     </p>
                   </div>
                 </CardContent>
@@ -752,7 +752,7 @@ export function OAuthStep({ onNext, onBack, onSkip }: OAuthStepProps) {
             onClick={onBack}
             className="text-muted-foreground hover:text-foreground"
           >
-            Back
+            {t('common:buttons.back')}
           </Button>
           <div className="flex gap-4">
             <Button
@@ -760,13 +760,13 @@ export function OAuthStep({ onNext, onBack, onSkip }: OAuthStepProps) {
               onClick={onSkip}
               className="text-muted-foreground hover:text-foreground"
             >
-              Skip
+              {t('common:buttons.skip')}
             </Button>
             <Button
               onClick={onNext}
               disabled={!hasAuthenticatedProfile}
             >
-              Continue
+              {t('common:buttons.continue')}
             </Button>
           </div>
         </div>

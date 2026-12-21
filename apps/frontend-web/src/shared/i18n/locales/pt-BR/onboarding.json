@@ -2,7 +2,7 @@
   "wizard": {
     "title": "Assistente de Configuração",
     "description": "Configure seu ambiente MagesticAI em poucos passos simples",
-    "helpText": "Este assistente ajudará você a configurar seu ambiente em apenas alguns passos. Você pode configurar seu token OAuth do Claude, ativar recursos de memória e criar sua primeira tarefa."
+    "helpText": "Este assistente vai ajudar você a configurar seu ambiente em poucos passos simples. Você pode conectar um servidor compatível com OpenAI ou o Claude, configurar recursos de memória e criar sua primeira tarefa."
   },
   "welcome": {
     "title": "Bem-vindo ao MagesticAI",
@@ -12,7 +12,7 @@
     "features": {
       "aiPowered": {
         "title": "Desenvolvimento com IA",
-        "description": "Gere código e construa funcionalidades usando agentes Claude Code"
+        "description": "Gere código e construa funcionalidades usando agentes de IA"
       },
       "specDriven": {
         "title": "Fluxo Orientado a Specs",
@@ -32,7 +32,34 @@
     "title": "Autenticação Claude",
     "description": "Conecte sua conta Claude para habilitar recursos de IA",
     "keychainTitle": "Armazenamento Seguro",
-    "keychainDescription": "Seus tokens são criptografados usando o keychain do seu sistema. Você pode ver uma solicitação de senha do macOS — clique em \"Sempre Permitir\" para não ver novamente."
+    "keychainDescription": "Seus tokens são criptografados usando o keychain do seu sistema. Você pode ver uma solicitação de senha do macOS — clique em \"Sempre Permitir\" para não ver novamente.",
+    "configureTitle": "Configurar Autenticação do Claude",
+    "subtitle": "Adicione suas contas do Claude para habilitar os recursos de IA",
+    "multiAccountInfo": "Adicione múltiplas assinaturas do Claude para alternar automaticamente entre elas quando você atingir os limites de uso.",
+    "noAccounts": "Nenhuma conta configurada ainda",
+    "badgeDefault": "Padrão",
+    "badgeActive": "Ativa",
+    "badgeAuthenticated": "Autenticada",
+    "badgeAuthenticating": "Autenticando...",
+    "badgeNeedsAuth": "Precisa Autenticar",
+    "signIn": "Entrar",
+    "setActive": "Definir como Ativa",
+    "hideToken": "Ocultar entrada do token",
+    "showToken": "Digitar token manualmente",
+    "renameProfile": "Renomear perfil",
+    "deleteProfile": "Excluir perfil",
+    "terminalAuthPrompt": "Complete a autenticação no terminal abaixo",
+    "terminalAuthHint": "Siga as instruções no terminal. Se um link aparecer, clique no botão abaixo para abri-lo.",
+    "openAuthLink": "Abrir Link de Autenticação",
+    "waitingAuth": "Aguardando a autenticação ser concluída...",
+    "manualTokenTitle": "Entrada Manual de Token",
+    "manualTokenHintBefore": "Execute ",
+    "manualTokenHintAfter": " para obter seu token",
+    "tokenPlaceholder": "sk-ant-oat01-...",
+    "emailPlaceholder": "E-mail (opcional, para exibição)",
+    "saveToken": "Salvar Token",
+    "accountNamePlaceholder": "Nome da conta (ex.: Trabalho, Pessoal)",
+    "authenticatedSuccess": "Você tem pelo menos uma conta do Claude autenticada. Você pode continuar para o próximo passo."
   },
   "memory": {
     "title": "Memória",
@@ -122,7 +149,12 @@
       "updating": "Atualizar Claude Code",
       "inProgress": "Instalando...",
       "success": "Comando de instalação enviado ao terminal. Por favor, complete a instalação lá.",
-      "instructions": "O instalador abrirá no seu terminal. Siga as instruções para completar a instalação."
+      "successComplete": "Claude Code CLI instalado com sucesso!",
+      "instructions": "O instalador abrirá no seu terminal. Siga as instruções para completar a instalação.",
+      "stepClaude": "Instalando o Claude Code CLI...",
+      "stepDone": "Instalação concluída",
+      "nodeRequired": "Node.js é necessário",
+      "nodeRequiredDescription": "Instale o Node.js primeiro e execute o seguinte comando:"
     },
     "learnMore": "Saiba mais sobre o Claude Code"
   },
@@ -164,6 +196,35 @@
     "success": "Conexão bem-sucedida! O servidor está acessível.",
     "failed": "Conexão falhou. Por favor, verifique a URL e a chave de API.",
     "continueButton": "Continuar",
+    "skip": "Pular por agora"
+  },
+  "authChoice": {
+    "title": "Escolha Seu Método de Autenticação",
+    "subtitle": "Selecione como você deseja autenticar com o Claude. Você pode alterar isso depois nas Configurações.",
+    "oauthTitle": "Entrar com a Anthropic",
+    "oauthDescription": "Use sua conta da Anthropic para autenticar. Fluxo OAuth simples e seguro.",
+    "apiKeyTitle": "Usar Chave de API Personalizada",
+    "apiKeyDescription": "Traga sua própria chave de API da Anthropic ou de um provedor de API compatível.",
+    "info": "Ambas as opções fornecem acesso completo aos recursos do Claude Code. Escolha com base na sua preferência.",
+    "skip": "Pular por agora"
+  },
+  "claudeOAuthFlow": {
+    "title": "Autenticar com o Claude",
+    "intro": "O MagesticAI requer autenticação do Claude AI para recursos de IA como automação de tarefas e Insights.",
+    "browserHint": "Isso abrirá uma janela do navegador para autenticar com sua conta do Claude. Suas credenciais são armazenadas com segurança e válidas por 1 ano.",
+    "authenticatingTitle": "Autenticando...",
+    "terminalOpened": "Uma janela do terminal foi aberta. Complete a autenticação no seu navegador.",
+    "whatsHappening": "O que está acontecendo:",
+    "step1": "Um terminal foi aberto e executou",
+    "step2": "Seu navegador deve abrir para autenticar com o Claude",
+    "step3": "Complete o fluxo OAuth no seu navegador",
+    "step4": "O terminal exibirá seu token (começa com sk-ant-oat01-...)",
+    "step5": "O Magestic AI detectará e salvará automaticamente",
+    "successTitle": "Autenticado com Sucesso!",
+    "connectedAs": "Conectado como {{email}}",
+    "credentialsSaved": "Suas credenciais do Claude foram salvas",
+    "featuresReady": "Você já pode usar todos os recursos do MagesticAI",
+    "failedTitle": "Falha na Autenticação",
     "skip": "Pular por agora"
   },
   "ollama": {

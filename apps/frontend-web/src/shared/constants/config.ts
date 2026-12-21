@@ -19,7 +19,7 @@ export const UI_SCALE_STEP = 5;
 export const DEFAULT_APP_SETTINGS = {
   theme: 'system' as const,
   colorTheme: 'ocean' as const,
-  defaultModel: 'opus',
+  defaultModel: 'openai:gpt-4o-mini',
   agentFramework: 'magestic-ai',
   autoBuildPath: undefined as string | undefined,
   autoUpdateAutoBuild: true,
@@ -56,7 +56,7 @@ export const DEFAULT_APP_SETTINGS = {
 // ============================================
 
 export const DEFAULT_PROJECT_SETTINGS = {
-  model: 'opus',
+  model: 'openai:gpt-4o-mini',
   memoryBackend: 'file' as const,
   notifications: {
     onTaskComplete: true,

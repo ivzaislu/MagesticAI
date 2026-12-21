@@ -1,4 +1,23 @@
 {
+  "grid": {
+    "title": "Agent Terminals",
+    "emptyDescription": "Spawn multiple terminals to run agents in parallel.",
+    "emptyHintBefore": "Use ",
+    "emptyHintAfter": " to create a new terminal.",
+    "newTerminal": "New Terminal",
+    "history": "History",
+    "restoreSessions": "Restore sessions from...",
+    "openClaudeAll": "Open Claude All",
+    "files": "Files",
+    "terminalsCount": "{{count}} / 12 terminals"
+  },
+  "terminal": {
+    "dropToInsertPath": "Drop to insert path",
+    "openIdeFailedTitle": "Failed to open IDE",
+    "openIdeFailedFallback": "Could not launch IDE",
+    "defaultTitle": "Terminal"
+  },
+  "renameHint": "Double-click to rename",
   "worktree": {
     "create": "Worktree",
     "createNew": "+ New Worktree",

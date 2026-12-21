@@ -6,6 +6,7 @@ import { cn } from '../lib/utils';
 import { useTerminalStore } from '../stores/terminal-store';
 import { useSettingsStore } from '../stores/settings-store';
 import { useToast } from '../hooks/use-toast';
+import { useTranslation } from 'react-i18next';
 import type { TerminalProps } from './terminal/types';
 import type { TerminalWorktreeConfig } from '../shared/types';
 import { TerminalHeader } from './terminal/TerminalHeader';
@@ -27,6 +28,7 @@ export function Terminal({
   terminalCount = 1,
   dragHandleProps
 }: TerminalProps) {
+  const { t } = useTranslation('terminal');
   const isMountedRef = useRef(true);
   const isCreatedRef = useRef(false);
 
@@ -235,8 +237,8 @@ Please confirm you're ready by saying: I'm ready to work on ${selectedTask.title
     } catch (err) {
       console.error('Failed to open in IDE:', err);
       toast({
-        title: 'Failed to open IDE',
-        description: err instanceof Error ? err.message : 'Could not launch IDE',
+        title: t('terminal.openIdeFailedTitle'),
+        description: err instanceof Error ? err.message : t('terminal.openIdeFailedFallback'),
         variant: 'destructive',
       });
     }
@@ -259,14 +261,14 @@ Please confirm you're ready by saying: I'm ready to work on ${selectedTask.title
         <div className="absolute inset-0 bg-info/10 z-10 flex items-center justify-center pointer-events-none">
           <div className="flex items-center gap-2 bg-info/90 text-info-foreground px-3 py-2 rounded-md">
             <FileDown className="h-4 w-4" />
-            <span className="text-sm font-medium">Drop to insert path</span>
+            <span className="text-sm font-medium">{t('terminal.dropToInsertPath')}</span>
           </div>
         </div>
       )}
 
       <TerminalHeader
         terminalId={id}
-        title={terminal?.title || 'Terminal'}
+        title={terminal?.title || t('terminal.defaultTitle')}
         status={terminal?.status || 'idle'}
         isClaudeMode={terminal?.isClaudeMode || false}
         tasks={tasks}
