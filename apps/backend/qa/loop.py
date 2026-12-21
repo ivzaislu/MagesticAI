@@ -311,6 +311,7 @@ async def run_qa_validation_loop(
                 MAX_QA_ITERATIONS,
                 verbose,
                 previous_error=last_error_context,  # Pass error context for self-correction
+                model=qa_model,  # For tool-capable fallback matching this provider
             )
 
         iteration_duration = time_module.time() - iteration_start
