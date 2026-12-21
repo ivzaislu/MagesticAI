@@ -639,6 +639,8 @@ See `apps/web-server/README.md` and `apps/frontend-web/README.md` for detailed d
 | Roadmap progress stuck at 0% | Roadmap generation was not implemented - see `roadmap_service.py` for the service pattern |
 | Task options not applied (model/thinking) | Frontend saves to `requirements.json["metadata"]` but `phase_config.py` reads `task_metadata.json`. Fixed: `projects.py` now writes `task_metadata.json` on task creation |
 | "Failed to parse insights JSON" in logs | Empty SDK response in `insight_extractor.py`. Fixed with empty response validation and brace-matching fallback |
+| Task spins to "Auto-continuation limit reached" with 0 subtasks done | Quick-plan written by the LLM lacked subtask `status` fields → `get_next_subtask()` returned None. Fixed: missing status = pending (`core/progress.py`), quick_spec normalizes the plan (`spec/phases/spec_phases.py` + `ensure_plan_subtask_statuses()`) |
+| BUILD BLOCKED repeats right after plan approval | `approve_plan` must rewrite `implementation_plan.json` BEFORE `review_state.approve()` hashes it (`routes/tasks.py`); auto-continuation restarts must inherit the per-task force flag (`_task_force_flags` in `agent_service.py`), and an anti-spin guard marks `human_review` instead of burning 10 rounds |
 
 ### Web Interface Development Patterns
 
