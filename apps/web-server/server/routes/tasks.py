@@ -3325,6 +3325,17 @@ async def ship_task(task_id: str):
                 pass
 
     if pr_number is None:
+        # Without a worktree there is no branch to push and no PR to create.
+        # This happens when the task's changes were already merged or the
+        # worktree was removed — say so plainly instead of a cryptic error.
+        worktree_path = project_path / ".magestic-ai" / "worktrees" / "tasks" / spec_id
+        if not worktree_path.exists():
+            return {
+                "success": False,
+                "error": "Nothing to ship: no worktree found for this task. "
+                         "Its changes may already be merged, or the worktree "
+                         "was removed after completion.",
+            }
         create_result = await create_pr_from_task(task_id)
         if not create_result.get("success"):
             return create_result  # propagate PR creation error as-is
