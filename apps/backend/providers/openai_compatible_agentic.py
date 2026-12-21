@@ -41,6 +41,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import os
 import urllib.error
 import urllib.request
 from collections.abc import AsyncGenerator, AsyncIterator
@@ -66,12 +67,41 @@ logger = logging.getLogger(__name__)
 _DEFAULT_BASE_URL: str = "https://api.openai.com"
 _DEFAULT_MODEL: str = "gpt-4o-mini"
 _DEFAULT_TIMEOUT: int = 600
-_DEFAULT_MAX_TURNS: int = 25
+# Tool-calling turns per query.  Local models (Strata/Qwen) are slower and
+# need more turns than cloud APIs; 25 was far too low and made coding/QA
+# sessions halt mid-work («max turns reached»).  Overridable via the
+# OPENAI_COMPATIBLE_MAX_TURNS env var.
+_DEFAULT_MAX_TURNS: int = 200
+_MAX_TURNS_ENV: str = "OPENAI_COMPATIBLE_MAX_TURNS"
 _DEFAULT_TOOL_NAMES: list[str] = ["Read", "Write", "Edit", "Bash", "Glob", "Grep"]
 
 _PATH_CHAT: str = "/v1/chat/completions"
 _PATH_MODELS: str = "/v1/models"
 _MAX_TOOL_ARGS_LEN: int = 50_000  # 50 KB safety limit
+
+
+def _resolve_default_max_turns() -> int:
+    """Resolve the agentic turn limit: env var override, then default."""
+    raw = os.environ.get(_MAX_TURNS_ENV, "").strip()
+    if raw:
+        try:
+            value = int(raw)
+            if value > 0:
+                return value
+            logger.warning(
+                "%s=%d is not positive; using default %d",
+                _MAX_TURNS_ENV,
+                value,
+                _DEFAULT_MAX_TURNS,
+            )
+        except ValueError:
+            logger.warning(
+                "%s=%r is not an integer; using default %d",
+                _MAX_TURNS_ENV,
+                raw,
+                _DEFAULT_MAX_TURNS,
+            )
+    return _DEFAULT_MAX_TURNS
 
 
 class OpenAICompatibleAgenticProvider(BaseLLMProvider):
@@ -89,6 +119,8 @@ class OpenAICompatibleAgenticProvider(BaseLLMProvider):
         timeout: Per-request timeout in seconds (agentic needs more time).
         working_dir: Project directory — security boundary for tool execution.
         max_turns: Maximum conversation turns before halting (loop safety).
+            ``None`` (default) resolves to ``OPENAI_COMPATIBLE_MAX_TURNS``
+            env var if set, else ``_DEFAULT_MAX_TURNS``.
         tool_names: Tool names to expose to the model.
         extra_headers: Additional headers (e.g. OpenRouter routing hints).
         extra_options: Additional request body fields (temperature, max_tokens,
@@ -102,11 +134,13 @@ class OpenAICompatibleAgenticProvider(BaseLLMProvider):
         api_key: str | None = None,
         timeout: int = _DEFAULT_TIMEOUT,
         working_dir: Path | str = Path("."),
-        max_turns: int = _DEFAULT_MAX_TURNS,
+        max_turns: int | None = None,
         tool_names: list[str] | None = None,
         extra_headers: dict[str, str] | None = None,
         extra_options: dict[str, Any] | None = None,
     ) -> None:
+        if max_turns is None:
+            max_turns = _resolve_default_max_turns()
         self._model = model
         self._base_url = base_url.rstrip("/")
         self._api_key = api_key or None

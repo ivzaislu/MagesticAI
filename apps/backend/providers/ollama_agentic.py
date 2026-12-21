@@ -49,6 +49,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import os
 import urllib.error
 import urllib.request
 from collections.abc import AsyncGenerator, AsyncIterator
@@ -74,12 +75,39 @@ logger = logging.getLogger(__name__)
 _DEFAULT_BASE_URL: str = "http://localhost:11434"
 _DEFAULT_MODEL: str = "llama3.2"
 _DEFAULT_TIMEOUT: int = 600  # seconds per request (agentic needs more time)
-_DEFAULT_MAX_TURNS: int = 25
+# Tool-calling turns per query; keep in sync with openai_compatible_agentic.
+# Overridable via the OLLAMA_MAX_TURNS env var.
+_DEFAULT_MAX_TURNS: int = 200
+_MAX_TURNS_ENV: str = "OLLAMA_MAX_TURNS"
 _DEFAULT_TOOL_NAMES: list[str] = ["Read", "Write", "Edit", "Bash", "Glob", "Grep"]
 
 _PATH_CHAT: str = "/api/chat"
 _PATH_TAGS: str = "/api/tags"
 _MAX_TOOL_ARGS_LEN: int = 50_000  # 50 KB safety limit for tool argument strings
+
+
+def _resolve_default_max_turns() -> int:
+    """Resolve the agentic turn limit: env var override, then default."""
+    raw = os.environ.get(_MAX_TURNS_ENV, "").strip()
+    if raw:
+        try:
+            value = int(raw)
+            if value > 0:
+                return value
+            logger.warning(
+                "%s=%d is not positive; using default %d",
+                _MAX_TURNS_ENV,
+                value,
+                _DEFAULT_MAX_TURNS,
+            )
+        except ValueError:
+            logger.warning(
+                "%s=%r is not an integer; using default %d",
+                _MAX_TURNS_ENV,
+                raw,
+                _DEFAULT_MAX_TURNS,
+            )
+    return _DEFAULT_MAX_TURNS
 
 
 class OllamaAgenticProvider(BaseLLMProvider):
@@ -97,7 +125,8 @@ class OllamaAgenticProvider(BaseLLMProvider):
         working_dir: Project directory — security boundary for all file
             operations and bash execution root.
         max_turns: Maximum conversation turns before stopping (prevents
-            infinite loops).
+            infinite loops).  ``None`` (default) resolves to
+            ``OLLAMA_MAX_TURNS`` env var if set, else ``_DEFAULT_MAX_TURNS``.
         tool_names: List of tool names to enable.  Defaults to all six.
         extra_options: Ollama model parameters (temperature, etc.).
     """
@@ -108,10 +137,12 @@ class OllamaAgenticProvider(BaseLLMProvider):
         base_url: str = _DEFAULT_BASE_URL,
         timeout: int = _DEFAULT_TIMEOUT,
         working_dir: Path | str = Path("."),
-        max_turns: int = _DEFAULT_MAX_TURNS,
+        max_turns: int | None = None,
         tool_names: list[str] | None = None,
         extra_options: dict[str, Any] | None = None,
     ) -> None:
+        if max_turns is None:
+            max_turns = _resolve_default_max_turns()
         self._model = model
         self._base_url = base_url.rstrip("/")
         self._timeout = timeout

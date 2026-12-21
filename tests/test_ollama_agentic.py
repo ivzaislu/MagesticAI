@@ -209,8 +209,18 @@ class TestAgenticProviderInit:
         p = OllamaAgenticProvider()
         assert p._model == "llama3.2"
         assert p._base_url == "http://localhost:11434"
-        assert p._max_turns == 25
+        assert p._max_turns == 200
         assert p._timeout == 600
+
+    def test_max_turns_env_override(self, monkeypatch):
+        monkeypatch.setenv("OLLAMA_MAX_TURNS", "77")
+        p = OllamaAgenticProvider()
+        assert p._max_turns == 77
+
+    def test_max_turns_explicit_beats_env(self, monkeypatch, tmp_path):
+        monkeypatch.setenv("OLLAMA_MAX_TURNS", "77")
+        p = OllamaAgenticProvider(working_dir=tmp_path, max_turns=10)
+        assert p._max_turns == 10
 
     def test_custom_values(self, tmp_path):
         p = OllamaAgenticProvider(
