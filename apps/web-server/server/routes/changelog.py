@@ -9,6 +9,7 @@ import base64
 import json
 import logging
 import re
+from datetime import datetime
 from pathlib import Path as FilePath
 
 from fastapi import APIRouter, HTTPException, Path
@@ -24,6 +25,18 @@ router = APIRouter()
 # ============================================
 # Helper Functions
 # ============================================
+
+def normalize_task_id(task_id: str) -> str:
+    """Strip the 'projectId:' prefix from composite task IDs.
+
+    The web UI identifies tasks as ``projectId:specDirName`` (see
+    tasks.spec_to_task), but changelog spec files live in directories
+    named after the spec dir alone (e.g. ``002-untitled-task``).
+    """
+    if ":" in task_id:
+        return task_id.rsplit(":", 1)[-1]
+    return task_id
+
 
 def extract_last_version_from_changelog(content: str) -> str | None:
     """
@@ -130,8 +143,36 @@ class SaveImageRequest(BaseModel):
 @router.post("/done-tasks")
 async def get_changelog_done_tasks(projectId: str = Path(...), request: DoneTasksRequest = ...):
     """Get completed tasks suitable for changelog."""
-    # Filter tasks that are done
-    done_tasks = [t for t in request.tasks if t.get("status") == "done"]
+    from .projects import load_projects
+
+    projects = load_projects()
+    project = projects.get(projectId)
+
+    specs_dir = None
+    if project:
+        specs_dir = FilePath(project["path"]) / ".magestic-ai" / "specs"
+
+    done_tasks = []
+    for t in request.tasks:
+        if t.get("status") != "done":
+            continue
+        # The UI renders a completion date; tasks only carry created_at/
+        # updated_at (snake_case from the backend), so map those to the
+        # changelog shape.
+        t["completedAt"] = (
+            t.get("updated_at")
+            or t.get("updatedAt")
+            or t.get("created_at")
+            or t.get("createdAt")
+            or datetime.now().isoformat()
+        )
+        # hasSpecs: does the task have a spec.md on disk?
+        dir_name = normalize_task_id(t.get("id", "") or t.get("specId", ""))
+        if specs_dir and dir_name:
+            t["hasSpecs"] = (specs_dir / dir_name / "spec.md").exists()
+        else:
+            t["hasSpecs"] = False
+        done_tasks.append(t)
     return {"success": True, "data": done_tasks}
 
 
@@ -149,9 +190,12 @@ async def load_task_specs(projectId: str = Path(...), request: LoadSpecsRequest 
 
     specs = []
     for task_id in request.taskIds:
+        # Accept composite "projectId:specDir" IDs from the UI; on-disk
+        # directories are named after the spec dir alone.
+        dir_name = normalize_task_id(task_id)
         # Try to find spec.md for this task
         # Task IDs are like "001-feature-name"
-        spec_path = specs_dir / task_id / "spec.md"
+        spec_path = specs_dir / dir_name / "spec.md"
         if spec_path.exists():
             try:
                 content = spec_path.read_text()
@@ -168,7 +212,7 @@ async def load_task_specs(projectId: str = Path(...), request: LoadSpecsRequest 
                 })
         else:
             # Try finding by glob pattern for numeric prefix
-            matching = list(specs_dir.glob(f"{task_id}*/spec.md"))
+            matching = list(specs_dir.glob(f"{dir_name}*/spec.md"))
             if matching:
                 try:
                     content = matching[0].read_text()
@@ -219,7 +263,8 @@ async def generate_changelog(projectId: str = Path(...), request: ChangelogGener
         "audience": request.audience,
         "emojiLevel": request.emojiLevel,
         "customInstructions": request.customInstructions,
-        "taskIds": request.taskIds,
+        # Normalize composite "projectId:specDir" IDs to bare spec dir names
+        "taskIds": [normalize_task_id(t) for t in request.taskIds] if request.taskIds else None,
     }
 
     # Add git history options if present
