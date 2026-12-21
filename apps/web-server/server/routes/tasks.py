@@ -1141,40 +1141,6 @@ async def submit_clarification_answers(task_id: str, request: ClarificationAnswe
     return spec_to_task(project_id, spec_dir)
 
 
-def _try_close_github_issue(project_path: Path, spec_dir: Path) -> None:
-    """Try to close a linked GitHub issue. Logs but doesn't raise on failure."""
-    try:
-        req_file = spec_dir / "requirements.json"
-        if not req_file.exists():
-            return
-        reqs = json.loads(req_file.read_text())
-        # Check metadata.githubIssueNumber (set by task creation from issue)
-        issue_number = None
-        if isinstance(reqs.get("metadata"), dict):
-            issue_number = reqs["metadata"].get("githubIssueNumber")
-        # Also check githubIssue.number (set by import endpoint)
-        if not issue_number and isinstance(reqs.get("githubIssue"), dict):
-            issue_number = reqs["githubIssue"].get("number")
-        if not issue_number:
-            return
-        from .github import run_gh_command
-        result = run_gh_command(
-            ["issue", "close", str(issue_number)],
-            cwd=str(project_path),
-        )
-        if result["success"]:
-            import logging
-            logging.getLogger(__name__).info(f"Auto-closed GitHub issue #{issue_number}")
-        else:
-            import logging
-            logging.getLogger(__name__).warning(
-                f"Failed to auto-close GitHub issue #{issue_number}: {result.get('error', 'unknown')}"
-            )
-    except Exception as e:
-        import logging
-        logging.getLogger(__name__).warning(f"Error auto-closing GitHub issue: {e}")
-
-
 class TaskStatusUpdate(BaseModel):
     """Model for updating only task status (for kanban)."""
 
@@ -1225,9 +1191,10 @@ async def update_task_status(task_id: str, update: TaskStatusUpdate):
     plan["status"] = update.status
     plan_file.write_text(json.dumps(plan, indent=2))
 
-    # Auto-close linked GitHub issue when task is marked done
-    if update.status == "done":
-        _try_close_github_issue(project_path, spec_dir)
+    # NOTE: linked GitHub issues are NOT auto-closed here anymore.
+    # Closing happens in the Ship flow (POST /api/tasks/{id}/ship), which
+    # first posts an LLM summary comment on the issue, then closes it.
+    # "done" only means the build finished — the user approves via Ship.
 
     return spec_to_task(project_id, spec_dir)
 
@@ -3173,32 +3140,35 @@ async def create_pr_from_task(task_id: str, options: CreatePRFromTaskOptions = N
     except Exception as e:
         return {"success": False, "error": f"Failed to push branch: {e}"}
 
-    # Load task title/description for PR defaults
-    pr_title = options.title
-    pr_body = options.body
+    # Load task title/description for PR defaults, and check for a linked
+    # GitHub issue so the PR body carries a "Fixes #N" closing reference.
+    req_file = spec_dir / "requirements.json"
+    spec_file = spec_dir / "spec.md"
+    reqs: dict = {}
+    if req_file.exists():
+        try:
+            reqs = json.loads(req_file.read_text())
+        except json.JSONDecodeError:
+            reqs = {}
 
-    if not pr_title or not pr_body:
-        # Try requirements.json first
-        req_file = spec_dir / "requirements.json"
-        spec_file = spec_dir / "spec.md"
+    pr_title = options.title or reqs.get("title") or reqs.get("taskTitle") or task_id
+    pr_body = options.body or reqs.get("description") or reqs.get("taskDescription") or ""
+    if not pr_body and spec_file.exists():
+        try:
+            pr_body = spec_file.read_text()[:2000]
+        except Exception:
+            pr_body = ""
 
-        if req_file.exists():
-            try:
-                reqs = json.loads(req_file.read_text())
-                if not pr_title:
-                    pr_title = reqs.get("title") or reqs.get("taskTitle") or task_id
-                if not pr_body:
-                    pr_body = reqs.get("description") or reqs.get("taskDescription") or ""
-            except (json.JSONDecodeError, KeyError):
-                pass
-
-        if not pr_title:
-            pr_title = task_id
-        if not pr_body and spec_file.exists():
-            try:
-                pr_body = spec_file.read_text()[:2000]
-            except Exception:
-                pr_body = ""
+    # Phase 1 of the Issue→PR→Ship flow: link the PR to the GitHub issue it
+    # fixes.  "Fixes #N" makes GitHub close the issue on merge (safety net);
+    # Ship also posts a summary comment and closes explicitly.
+    issue_number = None
+    if isinstance(reqs.get("metadata"), dict):
+        issue_number = reqs["metadata"].get("githubIssueNumber")
+    if issue_number is None and isinstance(reqs.get("githubIssue"), dict):
+        issue_number = reqs["githubIssue"].get("number")
+    if issue_number and f"Fixes #{issue_number}" not in (pr_body or ""):
+        pr_body = f"{pr_body}\n\nFixes #{issue_number}".strip()
 
     # Create the PR using gh CLI
     from .github import run_gh_command
@@ -3249,6 +3219,18 @@ async def create_pr_from_task(task_id: str, options: CreatePRFromTaskOptions = N
         if match:
             pr_number = int(match.group(1))
 
+    # Persist the PR linkage in requirements.json metadata so the Ship flow
+    # can reuse this PR instead of creating duplicates on repeat ships.
+    if pr_number and req_file.exists():
+        try:
+            reqs = json.loads(req_file.read_text())
+            metadata = reqs.setdefault("metadata", {})
+            metadata["githubPrNumber"] = pr_number
+            metadata["githubPrUrl"] = pr_url
+            req_file.write_text(json.dumps(reqs, indent=2))
+        except (json.JSONDecodeError, OSError) as e:
+            logger.warning(f"Could not persist PR linkage to requirements.json: {e}")
+
     return {
         "success": True,
         "data": {
@@ -3257,6 +3239,160 @@ async def create_pr_from_task(task_id: str, options: CreatePRFromTaskOptions = N
             "branch": worktree_branch,
             "baseBranch": base_branch,
         }
+    }
+
+
+@router.post("/{task_id}/ship")
+async def ship_task(task_id: str):
+    """
+    Ship a task (Issue -> PR -> Ship approval flow).
+
+    1. Ensure a PR exists: reuse the linked PR from metadata when it is
+       still OPEN, otherwise create one (push + gh pr create, body carries
+       "Fixes #N" for the linked issue).
+    2. Post a summary comment on the linked GitHub issue (LLM-generated via
+       the provider factory, template fallback).
+    3. Close the linked GitHub issue.
+
+    The PR itself stays OPEN — merging into the base branch is done
+    manually on GitHub.  Repeat ships are idempotent: no duplicate PRs or
+    issue comments while the PR is open.
+    """
+    if ":" not in task_id:
+        return {"success": False, "error": "Task ID must include project ID (format: project_id:spec_id)"}
+
+    project_id, spec_id = task_id.split(":", 1)
+    projects_file = get_data_file("projects.json")
+    if not projects_file.exists():
+        return {"success": False, "error": "Projects file not found"}
+
+    projects_data = json.loads(projects_file.read_text())
+
+    project = None
+    if isinstance(projects_data, dict):
+        project = projects_data.get(project_id)
+    else:
+        for p in projects_data:
+            if isinstance(p, dict) and p.get("id") == project_id:
+                project = p
+                break
+    if not project:
+        return {"success": False, "error": f"Project not found: {project_id}"}
+
+    project_path = Path(project["path"])
+    spec_dir = project_path / ".magestic-ai" / "specs" / spec_id
+    if not spec_dir.exists():
+        return {"success": False, "error": f"Task {task_id} not found"}
+
+    req_file = spec_dir / "requirements.json"
+    reqs: dict = {}
+    if req_file.exists():
+        try:
+            reqs = json.loads(req_file.read_text())
+        except json.JSONDecodeError:
+            reqs = {}
+
+    metadata = reqs.get("metadata") if isinstance(reqs.get("metadata"), dict) else {}
+
+    # --- linked GitHub issue (metadata.githubIssueNumber or githubIssue.number)
+    issue_number = metadata.get("githubIssueNumber")
+    if issue_number is None and isinstance(reqs.get("githubIssue"), dict):
+        issue_number = reqs["githubIssue"].get("number")
+
+    from .github import run_gh_command
+
+    # --- 1. PR: reuse an OPEN linked PR, otherwise create a fresh one ---
+    pr_url = metadata.get("githubPrUrl")
+    pr_number = metadata.get("githubPrNumber")
+    reused = False
+    if pr_number:
+        view = run_gh_command(
+            ["pr", "view", str(pr_number), "--json", "state,url"],
+            cwd=str(project_path),
+        )
+        if view["success"]:
+            try:
+                view_data = json.loads(view["output"])
+                state = view_data.get("state")
+                if state == "OPEN":
+                    pr_url = view_data.get("url") or pr_url
+                    reused = True
+                elif state in ("MERGED", "CLOSED"):
+                    # Previous PR already dealt with — allow a fresh ship
+                    pr_number = None
+                    pr_url = None
+            except json.JSONDecodeError:
+                pass
+
+    if pr_number is None:
+        create_result = await create_pr_from_task(task_id)
+        if not create_result.get("success"):
+            return create_result  # propagate PR creation error as-is
+        pr_url = create_result["data"].get("prUrl")
+        pr_number = create_result["data"].get("prNumber")
+
+    # --- 2+3. Issue comment (LLM) + close — only when an issue is linked ---
+    commented = False
+    closed = False
+    already_shipped = bool(metadata.get("githubShippedAt")) and reused
+    if issue_number and not already_shipped:
+        # Real issue title from GitHub (used for language matching in the reply)
+        issue_title = reqs.get("title") or reqs.get("taskTitle") or f"issue #{issue_number}"
+        title_view = run_gh_command(
+            ["issue", "view", str(issue_number), "--json", "title"],
+            cwd=str(project_path),
+        )
+        if title_view["success"]:
+            try:
+                issue_title = json.loads(title_view["output"]).get("title") or issue_title
+            except json.JSONDecodeError:
+                pass
+
+        from ..services.issue_reply_service import generate_issue_reply
+
+        reply = await generate_issue_reply(
+            issue_title, int(issue_number), pr_url or "", pr_number, spec_dir
+        )
+        comment_result = run_gh_command(
+            ["issue", "comment", str(issue_number), "--body", reply],
+            cwd=str(project_path),
+        )
+        commented = comment_result["success"]
+        if commented:
+            close_result = run_gh_command(
+                ["issue", "close", str(issue_number)],
+                cwd=str(project_path),
+            )
+            closed = close_result["success"]
+
+    # --- persist ship state (idempotency for repeat ships) ---
+    updates = {}
+    if pr_number:
+        updates["githubPrNumber"] = pr_number
+    if pr_url:
+        updates["githubPrUrl"] = pr_url
+    if issue_number or pr_number:
+        updates["githubShippedAt"] = datetime.now().isoformat()
+    if updates and req_file.exists():
+        try:
+            reqs = json.loads(req_file.read_text())
+            md = reqs.setdefault("metadata", {})
+            md.update(updates)
+            req_file.write_text(json.dumps(reqs, indent=2))
+        except (json.JSONDecodeError, OSError) as e:
+            logger.warning(f"Could not persist ship state to requirements.json: {e}")
+
+    return {
+        "success": True,
+        "data": {
+            "prUrl": pr_url,
+            "prNumber": pr_number,
+            "prReused": reused,
+            "issueNumber": issue_number,
+            "commented": commented,
+            "closed": closed,
+            "alreadyShipped": already_shipped,
+        },
     }
 
 
