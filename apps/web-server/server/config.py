@@ -7,10 +7,17 @@ Settings are loaded from environment variables with sensible defaults.
 import secrets
 from pathlib import Path
 
+from dotenv import load_dotenv
 from pydantic import field_validator
 from pydantic_settings import BaseSettings
 
 from .paths import get_data_dir, get_data_file
+
+# Export apps/web-server/.env into os.environ so os.environ-based readers
+# (services, and backend subprocesses launched from here) see the same
+# configuration pydantic reads. Existing environment variables win.
+_ENV_FILE = Path(__file__).resolve().parent.parent / ".env"
+load_dotenv(_ENV_FILE)
 
 
 class Settings(BaseSettings):
@@ -70,6 +77,17 @@ class Settings(BaseSettings):
 
     # Task execution
     MAX_CONCURRENT_TASKS: int = 5
+
+    # LLM provider configuration (OpenAI-first). All documented in
+    # .env.example; services read these from os.environ (populated from
+    # .env above). Declared here so pydantic-settings (extra=forbid)
+    # accepts them instead of crashing on startup.
+    OPENAI_COMPATIBLE_BASE_URL: str = ""
+    OPENAI_COMPATIBLE_API_KEY: str = ""
+    OPENAI_API_KEY: str = ""
+    DEFAULT_MODEL_ID: str = "openai:gpt-4o-mini"
+    FALLBACK_MODEL_ID: str = "openai:gpt-4o-mini"
+    CLARIFICATION_MODEL: str = "haiku"
 
     class Config:
         env_file = ".env"
