@@ -423,6 +423,11 @@ class AgentService:
         self._task_subtask_states: dict[str, dict[str, str]] = {}
         # Track spec directory per task for reading implementation plans
         self._spec_dirs: dict[str, Path] = {}
+        # Track approval-bypass (force) per task so auto-continuation
+        # restarts keep bypassing the plan-approval gate when the plan
+        # was approved via the web UI (otherwise run.py exits instantly
+        # at the gate and burns all continuation rounds)
+        self._task_force_flags: dict[str, bool] = {}
         # Track tasks that were manually stopped (to prevent _monitor_process from re-handling)
         self._task_stopped: set[str] = set()
 
@@ -1750,6 +1755,7 @@ class AgentService:
 
             # Auto-continuation: if process exited successfully but subtasks remain,
             # restart execution instead of marking as completed (max 10 continuation rounds)
+            blocked_awaiting_review = False
             if return_code == 0 and spec_id and project_path and cmd and env:
                 plan_file = project_path / ".magestic-ai" / "specs" / spec_id / "implementation_plan.json"
                 if plan_file.exists():
@@ -1771,7 +1777,26 @@ class AgentService:
                         continuation_key = f"_continuation_{task_id}"
                         round_num = getattr(self, continuation_key, 0) + 1
 
-                        if pending_count > 0 and round_num <= 10:
+                        # Anti-spin guard: run.py exits with code 0 when the plan
+                        # awaits human approval (BUILD BLOCKED gate). Restarting
+                        # without --force would exit instantly again and burn all
+                        # 10 rounds within seconds. Stop and wait for approval.
+                        blocked = (
+                            pending_count > 0
+                            and self._approval_gate_would_block(task_id, project_path, spec_id)
+                        )
+                        if blocked:
+                            logger.warning(
+                                f"[AgentService] Auto-continuation stopped for {spec_id}: "
+                                f"plan awaits human approval (run.py would block again). "
+                                f"Marking task for human_review."
+                            )
+                            # Reset round counter so a later approval resumes fresh
+                            if hasattr(self, continuation_key):
+                                delattr(self, continuation_key)
+                            blocked_awaiting_review = True
+
+                        if pending_count > 0 and round_num <= 10 and not blocked:
                             setattr(self, continuation_key, round_num)
                             logger.info(
                                 f"[AgentService] Auto-continuation round {round_num}: "
@@ -1803,6 +1828,7 @@ class AgentService:
                                     project_path=project_path,
                                     spec_id=spec_id,
                                     auto_continue=True,
+                                    force=self._task_force_flags.get(task_id, False),
                                 )
                                 logger.info(f"[AgentService] Auto-continuation started for {spec_id} (round {round_num})")
                                 return  # Exit this monitor — new monitor will take over
@@ -1814,7 +1840,7 @@ class AgentService:
                                 f"[AgentService] Auto-continuation limit reached (10 rounds) for {spec_id}, "
                                 f"{pending_count} subtasks still pending"
                             )
-                        else:
+                        elif not blocked:
                             # All subtasks done — clean up continuation tracker
                             if hasattr(self, continuation_key):
                                 delattr(self, continuation_key)
@@ -1824,7 +1850,10 @@ class AgentService:
 
             # Update implementation_plan.json status for frontend display
             if spec_id and project_path:
-                status = "completed" if return_code == 0 else "failed"
+                if blocked_awaiting_review:
+                    status = "human_review"
+                else:
+                    status = "completed" if return_code == 0 else "failed"
                 logger.info(f"[AgentService._monitor_process] About to call _update_plan_status: spec_id={spec_id}, status={status}, task_id={task_id}, project_path={project_path}")
                 await self._update_plan_status(project_path, spec_id, status, task_id)
                 logger.info(f"[AgentService._monitor_process] _update_plan_status call completed")
@@ -1835,7 +1864,16 @@ class AgentService:
             # Emit completion/failure progress with previous_phase to trigger status event
             # NOTE: Cleanup is deferred until AFTER these emissions so _emit_progress
             # can still read _spec_dirs (for plan file), _task_sequence_numbers, and _task_start_times
-            if return_code == 0:
+            if blocked_awaiting_review:
+                await self._emit_progress(
+                    TaskProgress(
+                        task_id=task_id,
+                        phase=TaskPhase.PLAN_REVIEW,
+                        message="Paused: plan awaits human approval",
+                    ),
+                    previous_phase=actual_phase,  # Enable status event emission
+                )
+            elif return_code == 0:
                 await self._emit_progress(
                     TaskProgress(
                         task_id=task_id,
@@ -1917,6 +1955,40 @@ class AgentService:
                 phase=TaskPhase.FAILED,
                 message=f"Task monitoring error: {e}",
             ))
+
+    def _approval_gate_would_block(self, task_id: str, project_path: Path, spec_id: str) -> bool:
+        """Check if run.py would exit at the plan-approval gate (BUILD BLOCKED).
+
+        Returns True when: the task requires human review before coding,
+        no --force bypass is in effect, and the stored approval is missing
+        or invalid (spec/plan changed since approval). Used to stop the
+        auto-continuation loop from restarting run.py over and over when
+        it exits instantly waiting for human approval.
+        """
+        import logging
+        logger = logging.getLogger(__name__)
+        try:
+            spec_dir = project_path / ".magestic-ai" / "specs" / spec_id
+            meta_file = spec_dir / "task_metadata.json"
+            require_review = False
+            if meta_file.exists():
+                try:
+                    require_review = bool(
+                        json.loads(meta_file.read_text()).get("requireReviewBeforeCoding", False)
+                    )
+                except (json.JSONDecodeError, OSError):
+                    pass
+            if not require_review or self._task_force_flags.get(task_id, False):
+                return False
+            if str(self.backend_path) not in sys.path:
+                sys.path.insert(0, str(self.backend_path))
+            from review import ReviewState
+            review_state = ReviewState.load(spec_dir)
+            return not review_state.is_approval_valid(spec_dir)
+        except Exception as e:
+            # On any error, allow the restart (never block forever on our own bug)
+            logger.warning(f"[AgentService] _approval_gate_would_block check failed for {task_id}: {e}")
+            return False
 
     async def _update_plan_status(self, project_path: Path, spec_id: str, status: str, task_id: str) -> None:
         """Update the status field in implementation_plan.json after task completion.
@@ -2308,6 +2380,10 @@ class AgentService:
 
         if task_id in self.running_tasks:
             raise ValueError(f"Task {task_id} is already running")
+
+        # Remember whether this run bypasses the approval gate; auto-continuation
+        # restarts (see _monitor_process) read this to keep the same behavior.
+        self._task_force_flags[task_id] = bool(force)
 
         # Build command
         cmd = [

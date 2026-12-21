@@ -1410,11 +1410,11 @@ async def approve_plan(task_id: str, request: ApprovePlanRequest = ApprovePlanRe
 
     from review import ReviewState
 
-    # Approve the plan
-    review_state = ReviewState.load(spec_dir)
-    review_state.approve(spec_dir, approved_by="web_user")
-
-    # Update implementation_plan.json status back to in_progress
+    # Update implementation_plan.json status back to in_progress FIRST,
+    # BEFORE computing the approval hash: ReviewState.approve() snapshots
+    # hashes of spec.md + implementation_plan.json, and a later rewrite of
+    # the plan file would invalidate the approval (is_approval_valid() would
+    # fail forever and run.py would block every continuation round).
     plan_file = spec_dir / "implementation_plan.json"
     plan_updated = False
     if plan_file.exists():
@@ -1439,6 +1439,10 @@ async def approve_plan(task_id: str, request: ApprovePlanRequest = ApprovePlanRe
     else:
         import logging
         logging.getLogger(__name__).warning(f"[ApprovePlan] Plan file does not exist: {plan_file}")
+
+    # Approve the plan (hash is computed against the final plan file contents)
+    review_state = ReviewState.load(spec_dir)
+    review_state.approve(spec_dir, approved_by="web_user")
 
     # Emit status change via WebSocket
     from ..websockets.events import emit_task_status
