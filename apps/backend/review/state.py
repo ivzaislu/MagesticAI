@@ -27,10 +27,99 @@ def _compute_file_hash(file_path: Path) -> str:
         return ""
 
 
+# Runtime-volatile fields that the build pipeline rewrites while working
+# (subtask progress, plan status, QA signoff). They must NOT take part in
+# the approval hash: otherwise every status update performed by the coder
+# would invalidate the human approval and run.py would hit BUILD BLOCKED
+# on every continuation round.
+_VOLATILE_PLAN_TOP_KEYS = frozenset(
+    {"status", "planStatus", "reviewReason", "qa_signoff", "progress"}
+)
+_VOLATILE_SUBTASK_KEYS = frozenset({"status", "blocker"})
+
+
+def _normalize_plan_for_hash(data: object) -> object:
+    """Strip runtime-volatile fields from a parsed implementation plan.
+
+    Keeps structural content (subtask ids, titles, acceptance criteria,
+    dependencies) so genuine plan edits still require re-approval, while
+    ignoring build-progress tracking fields.
+    """
+    if not isinstance(data, dict):
+        return data
+
+    normalized = {
+        k: v for k, v in data.items() if k not in _VOLATILE_PLAN_TOP_KEYS
+    }
+
+    def _clean_subtask(st: object) -> object:
+        if isinstance(st, dict):
+            return {
+                k: v for k, v in st.items() if k not in _VOLATILE_SUBTASK_KEYS
+            }
+        return st
+
+    phases = normalized.get("phases")
+    if isinstance(phases, list):
+        new_phases = []
+        for phase in phases:
+            if isinstance(phase, dict) and isinstance(phase.get("subtasks"), list):
+                phase = dict(phase)
+                phase["subtasks"] = [_clean_subtask(st) for st in phase["subtasks"]]
+            new_phases.append(phase)
+        normalized["phases"] = new_phases
+
+    # Older plan layouts may use a flat subtasks list
+    if isinstance(normalized.get("subtasks"), list):
+        normalized["subtasks"] = [
+            _clean_subtask(st) for st in normalized["subtasks"]
+        ]
+
+    return normalized
+
+
+def _compute_plan_hash(plan_file: Path) -> str:
+    """Hash implementation_plan.json ignoring runtime-volatile fields.
+
+    Falls back to a raw file hash if the plan cannot be parsed as JSON.
+    """
+    if not plan_file.exists():
+        return ""
+    try:
+        plan_data = json.loads(plan_file.read_text(encoding="utf-8"))
+        normalized = json.dumps(
+            _normalize_plan_for_hash(plan_data),
+            sort_keys=True,
+            ensure_ascii=False,
+        )
+        return hashlib.md5(
+            normalized.encode("utf-8"), usedforsecurity=False
+        ).hexdigest()
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+        return _compute_file_hash(plan_file)
+
+
 def _compute_spec_hash(spec_dir: Path) -> str:
     """
     Compute a combined hash of spec.md and implementation_plan.json.
     Used to detect changes after approval.
+
+    The plan portion ignores runtime-volatile fields (subtask statuses,
+    plan status, qa_signoff) because the build pipeline rewrites them as
+    it progresses; only structural changes should require re-approval.
+    """
+    spec_hash = _compute_file_hash(spec_dir / "spec.md")
+    plan_hash = _compute_plan_hash(spec_dir / "implementation_plan.json")
+    combined = f"{spec_hash}:{plan_hash}"
+    return hashlib.md5(combined.encode("utf-8"), usedforsecurity=False).hexdigest()
+
+
+def _compute_legacy_spec_hash(spec_dir: Path) -> str:
+    """Pre-normalization hash (raw file bytes), kept for approval migration.
+
+    Approvals stored before volatile-field normalization were hashed with
+    raw file contents. Accepting the legacy hash as well lets existing
+    approvals survive the algorithm change when nothing actually changed.
     """
     spec_hash = _compute_file_hash(spec_dir / "spec.md")
     plan_hash = _compute_file_hash(spec_dir / "implementation_plan.json")
@@ -125,7 +214,13 @@ class ReviewState:
             return True
 
         current_hash = _compute_spec_hash(spec_dir)
-        return self.spec_hash == current_hash
+        if self.spec_hash == current_hash:
+            return True
+
+        # Migration: approvals stored before volatile-field normalization
+        # were hashed with the legacy (raw bytes) algorithm. Accept a legacy
+        # match so approvals whose files never changed survive the change.
+        return self.spec_hash == _compute_legacy_spec_hash(spec_dir)
 
     def approve(
         self,
