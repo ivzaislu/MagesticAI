@@ -8,6 +8,7 @@ POST /v1/chat/completions with SSE streaming.
 import asyncio
 import json
 import logging
+import os
 import time
 from pathlib import Path
 
@@ -18,6 +19,13 @@ logger = logging.getLogger(__name__)
 
 # Known OpenAI-compat providers with their default URLs
 OPENAI_COMPAT_PROVIDERS = {
+    "openai": {
+        "display_name": "OpenAI",
+        "icon": "openai",
+        "base_url": os.environ.get(
+            "OPENAI_COMPATIBLE_BASE_URL", ""
+        ).strip() or "https://api.openai.com",
+    },
     "lmstudio": {
         "display_name": "LM Studio",
         "icon": "lmstudio",
@@ -41,15 +49,42 @@ OPENAI_COMPAT_PROVIDERS = {
 }
 
 
+def _resolve_api_key(provider_id: str) -> str | None:
+    """Resolve an API key for an OpenAI-compatible provider.
+
+    Local servers (LM Studio, vLLM, ...) don't need a key; remote ones do.
+    Order: OPENAI_COMPATIBLE_API_KEY -> OPENAI_API_KEY -> None.
+    """
+    return (
+        os.environ.get("OPENAI_COMPATIBLE_API_KEY", "").strip()
+        or os.environ.get("OPENAI_API_KEY", "").strip()
+        or None
+    )
+
+
 class OpenAICompatProvider(ProviderStrategy):
     """Provider for OpenAI-compatible HTTP servers."""
 
-    def __init__(self, provider_id: str, base_url: str | None = None) -> None:
+    def __init__(
+        self,
+        provider_id: str,
+        base_url: str | None = None,
+        api_key: str | None = None,
+    ) -> None:
         config = OPENAI_COMPAT_PROVIDERS.get(provider_id, {})
         self.provider_id = provider_id
         self.base_url = base_url or config.get("base_url", "http://localhost:8080")
         self.display_name = config.get("display_name", provider_id.title())
         self.icon = config.get("icon", provider_id)
+        self.api_key = api_key if api_key is not None else _resolve_api_key(provider_id)
+
+    def _headers(self, streaming: bool = False) -> dict[str, str]:
+        headers: dict[str, str] = {}
+        if self.api_key:
+            headers["Authorization"] = f"Bearer {self.api_key}"
+        if streaming:
+            headers["Accept"] = "text/event-stream"
+        return headers
 
     async def detect(self) -> ProviderInfo:
         info = ProviderInfo(
@@ -64,7 +99,9 @@ class OpenAICompatProvider(ProviderStrategy):
         try:
             import httpx
             async with httpx.AsyncClient(timeout=1.5) as client:
-                resp = await client.get(f"{self.base_url}/v1/models")
+                resp = await client.get(
+                    f"{self.base_url}/v1/models", headers=self._headers()
+                )
                 resp.raise_for_status()
                 data = resp.json()
 
@@ -92,7 +129,11 @@ class OpenAICompatProvider(ProviderStrategy):
         model_config: dict | None,
         conversation_history: list[dict] | None,
     ) -> str:
-        effective_model = model or (model_config or {}).get("model", "")
+        effective_model = (
+            model
+            or (model_config or {}).get("model")
+            or ("gpt-4o-mini" if self.provider_id == "openai" else "")
+        )
 
         messages = []
         if conversation_history:
@@ -128,7 +169,7 @@ class OpenAICompatProvider(ProviderStrategy):
                     "POST",
                     f"{self.base_url}/v1/chat/completions",
                     json=payload,
-                    headers={"Accept": "text/event-stream"},
+                    headers=self._headers(streaming=True),
                 ) as resp:
                     resp.raise_for_status()
 
@@ -180,4 +221,50 @@ class OpenAICompatProvider(ProviderStrategy):
                 "type": "error",
                 "error": str(e),
             })
+            return ""
+
+    async def complete(
+        self,
+        message: str,
+        model: str | None = None,
+        model_config: dict | None = None,
+        timeout: float = 120.0,
+    ) -> str:
+        """One-shot completion WITHOUT broadcasting WebSocket chunks.
+
+        Used for background jobs (e.g. summarizing a chat into a task)
+        where streaming the raw response into the chat UI would be noise.
+        """
+        effective_model = (
+            model
+            or (model_config or {}).get("model")
+            or ("gpt-4o-mini" if self.provider_id == "openai" else "")
+        )
+
+        payload = {
+            "model": effective_model,
+            "messages": [{"role": "user", "content": message}],
+            "stream": False,
+        }
+
+        logger.info(f"[OpenAICompat:{self.provider_id}] Complete: {effective_model}")
+
+        try:
+            import httpx
+
+            async with httpx.AsyncClient(timeout=httpx.Timeout(timeout, connect=10.0)) as client:
+                resp = await client.post(
+                    f"{self.base_url}/v1/chat/completions",
+                    json=payload,
+                    headers=self._headers(streaming=False),
+                )
+                resp.raise_for_status()
+                data = resp.json()
+                choices = data.get("choices") or []
+                if choices:
+                    return (choices[0].get("message") or {}).get("content", "") or ""
+            return ""
+
+        except Exception as e:
+            logger.error(f"[OpenAICompat:{self.provider_id}] Complete error: {e}", exc_info=True)
             return ""

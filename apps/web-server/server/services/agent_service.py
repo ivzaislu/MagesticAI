@@ -20,6 +20,13 @@ from pathlib import Path
 from ..config import get_settings
 from ..websockets.events import emit_task_status, emit_task_update, emit_task_logs_stream, emit_subtask_update
 
+# OpenAI-first defaults for this fork (Claude Agent SDK is optional).
+# DEFAULT_MODEL_ID: model used when a task specifies none.
+# FALLBACK_MODEL_ID: model swapped in when a task's model fails on first
+# attempt. Override either via environment variables.
+_DEFAULT_MODEL_ID = os.environ.get("DEFAULT_MODEL_ID", "openai:gpt-4o-mini")
+_FALLBACK_MODEL_ID = os.environ.get("FALLBACK_MODEL_ID", "openai:gpt-4o-mini")
+
 
 class TaskPhase(str, Enum):
     """Task execution phases."""
@@ -737,10 +744,11 @@ class AgentService:
         cmd: list[str],
         env: dict,
     ) -> asyncio.subprocess.Process | None:
-        """Retry task execution with Claude Sonnet as fallback model.
+        """Retry task execution with the fallback model.
 
-        Called when a non-Claude model (Codex, Gemini, Ollama) fails.
-        Swaps the --model flag in the command to 'sonnet'.
+        Called when a task's model fails on the first attempt.
+        Swaps the --model flag in the command to FALLBACK_MODEL_ID
+        (default 'openai:gpt-4o-mini'; set the env var to override).
 
         Returns:
             New subprocess or None if retry not possible
@@ -751,28 +759,28 @@ class AgentService:
         profile_info = self._task_profiles.get(task_id, {})
         failed_model = profile_info.get("model", "unknown")
 
-        # Build new command with sonnet model
+        # Build new command with the fallback model
         new_cmd = list(cmd)
         if "--model" in new_cmd:
             model_idx = new_cmd.index("--model")
             if model_idx + 1 < len(new_cmd):
-                new_cmd[model_idx + 1] = "sonnet"
+                new_cmd[model_idx + 1] = _FALLBACK_MODEL_ID
         else:
-            new_cmd.extend(["--model", "sonnet"])
+            new_cmd.extend(["--model", _FALLBACK_MODEL_ID])
 
-        logger.info(f"[AgentService] [Model: sonnet] Fallback triggered for {task_id} (original: {failed_model})")
+        logger.info(f"[AgentService] [Model: {_FALLBACK_MODEL_ID}] Fallback triggered for {task_id} (original: {failed_model})")
 
         # Emit WebSocket event for model fallback
         from ..websockets.events import broadcast_event
         await broadcast_event("task:log", {
             "taskId": task_id,
             "type": "model_fallback",
-            "message": f"Model '{failed_model}' failed. Falling back to Claude Sonnet.",
+            "message": f"Model '{failed_model}' failed. Falling back to '{_FALLBACK_MODEL_ID}'.",
         })
 
         # Update tracking
         if task_id in self._task_profiles:
-            self._task_profiles[task_id]["model"] = "sonnet"
+            self._task_profiles[task_id]["model"] = _FALLBACK_MODEL_ID
             self._task_profiles[task_id]["attempt"] = 2
             self._task_profiles[task_id]["fallbackFrom"] = failed_model
 
@@ -1432,19 +1440,20 @@ class AgentService:
             exit_model = self._task_profiles.get(task_id, {}).get("model", "unknown")
             logger.info(f"[AgentService] [Model: {exit_model}] Task {task_id} process exited with code {return_code}")
 
-            # Early model fallback: if a non-Claude model failed, retry with Sonnet
-            # before any other processing (spec detection, plan status, etc.)
+            # Early model fallback: if the task's model failed on the first
+            # attempt and it differs from the configured fallback model,
+            # retry with the fallback before any other processing.
             if return_code != 0 and cmd and env:
                 _fb_info = self._task_profiles.get(task_id, {})
                 _fb_model = _fb_info.get("model", "")
                 _fb_attempt = _fb_info.get("attempt", 1)
-                _fb_is_non_claude = (
+                _fb_should_retry = (
                     _fb_model
-                    and not _fb_model.startswith("claude-")
-                    and _fb_model not in ("haiku", "sonnet", "opus", "opus-1m")
+                    and _fb_model != _FALLBACK_MODEL_ID
+                    and _fb_attempt <= 1
                 )
-                logger.info(f"[AgentService] Fallback check: model={_fb_model!r}, attempt={_fb_attempt}, is_non_claude={_fb_is_non_claude}, cmd={'yes' if cmd else 'no'}, env={'yes' if env else 'no'}")
-                if _fb_is_non_claude and _fb_attempt <= 1:
+                logger.info(f"[AgentService] Fallback check: model={_fb_model!r}, attempt={_fb_attempt}, should_retry={_fb_should_retry}, cmd={'yes' if cmd else 'no'}, env={'yes' if env else 'no'}")
+                if _fb_should_retry:
                     new_proc = await self._retry_task_with_fallback_model(
                         task_id, project_path, spec_id, cmd, env
                     )
@@ -1475,7 +1484,7 @@ class AgentService:
                                 cmd=None, env=None
                             )
                         )
-                        logger.info(f"[AgentService] Task {task_id} restarted with fallback model (sonnet)")
+                        logger.info(f"[AgentService] Task {task_id} restarted with fallback model ({_FALLBACK_MODEL_ID})")
                         return
 
             # Special case: Spec creation (project_path provided, spec_id is None)
@@ -2151,7 +2160,7 @@ class AgentService:
             cmd.extend(["--model", spec_phase_model])
             logger.info(f"[AgentService] [Model: {spec_phase_model}] Starting spec creation for {task_id}")
         else:
-            logger.info(f"[AgentService] [Model: sonnet] Starting spec creation for {task_id} (default)")
+            logger.info(f"[AgentService] [Model: {_DEFAULT_MODEL_ID}] Starting spec creation for {task_id} (default)")
 
         # Fix 1: Only auto-approve if task doesn't require manual review
         if should_auto_approve:
@@ -2224,11 +2233,11 @@ class AgentService:
                 "profileId": profile_id,
                 "profileName": profile_name,
                 "attempt": 1,
-                "model": spec_phase_model or "sonnet",
+                "model": spec_phase_model or _DEFAULT_MODEL_ID,
             }
         else:
-            logger.warning("[AgentService] No Claude OAuth token available for spec creation")
-            self._task_profiles[task_id] = {"attempt": 1, "model": spec_phase_model or "sonnet"}
+            logger.warning("[AgentService] No Claude OAuth token available for spec creation (OpenAI-compatible providers do not need one)")
+            self._task_profiles[task_id] = {"attempt": 1, "model": spec_phase_model or _DEFAULT_MODEL_ID}
 
         # Start subprocess with a pseudo-TTY to prevent "Stream closed" errors
         # Claude Code CLI expects a TTY for permission handling
@@ -2427,13 +2436,13 @@ class AgentService:
             env["CLAUDE_CODE_OAUTH_TOKEN"] = token
             logger.info(f"[AgentService] Using Claude profile: {profile_name} ({profile_id})")
             # Store for potential retry — read model from task_metadata.json
-            exec_model = "sonnet"  # default
+            exec_model = _DEFAULT_MODEL_ID  # OpenAI-first default
             exec_spec_dir = project_path / ".magestic-ai" / "specs" / spec_id
             exec_metadata_file = exec_spec_dir / "task_metadata.json"
             if exec_metadata_file.exists():
                 try:
                     exec_metadata = json.loads(exec_metadata_file.read_text())
-                    exec_model = exec_metadata.get("model", "sonnet")
+                    exec_model = exec_metadata.get("model", _DEFAULT_MODEL_ID)
                 except (json.JSONDecodeError, OSError):
                     pass
             self._task_profiles[task_id] = {
@@ -2445,7 +2454,7 @@ class AgentService:
         else:
             logger.warning("[AgentService] No Claude OAuth token available")
 
-        exec_model_display = self._task_profiles.get(task_id, {}).get("model", "sonnet")
+        exec_model_display = self._task_profiles.get(task_id, {}).get("model", _DEFAULT_MODEL_ID)
         logger.info(f"[AgentService] [Model: {exec_model_display}] Starting task execution for {task_id}")
         logger.info(f"[AgentService] Command: {' '.join(cmd)}")
 

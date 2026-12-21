@@ -15,7 +15,8 @@ from datetime import datetime
 from pathlib import Path
 
 from ..websockets.events import broadcast_event
-from .insights_providers import get_provider
+from .insights_providers import get_provider, is_openai_compat
+from .insights_providers.openai_compat_provider import OpenAICompatProvider
 
 logger = logging.getLogger(__name__)
 
@@ -198,10 +199,11 @@ class InsightsService:
 
         return self.create_session(project_path, project_id)
 
-    # Default model config for new sessions
+    # Default model config for new sessions (OpenAI-first; the UI settings
+    # and per-session model_config can switch to any registered provider).
     DEFAULT_MODEL_CONFIG = {
-        "provider": "claude",
-        "model": "sonnet",
+        "provider": "openai",
+        "model": "gpt-4o-mini",
         "thinkingLevel": "medium",
     }
 
@@ -319,9 +321,9 @@ class InsightsService:
             effective_config.update({k: v for k, v in model_config.items() if v is not None})
         model_config = effective_config
 
-        # Determine provider from model_config (default: claude)
-        provider_id = model_config.get("provider", "claude")
-        provider_model = model_config.get("model", "sonnet")
+        # Determine provider from model_config (default: OpenAI-compatible)
+        provider_id = model_config.get("provider", "openai")
+        provider_model = model_config.get("model", "gpt-4o-mini")
 
         # Add user message
         user_msg = InsightsMessage(
@@ -421,8 +423,9 @@ class InsightsService:
     ) -> dict:
         """Summarize the current chat session into a structured task.
 
-        Runs a lightweight ``claude --print`` call (no tool use,
-        no streaming) to produce a JSON ``{title, description}`` object.
+        Produces a JSON ``{title, description}`` object. OpenAI-compatible
+        providers are called over HTTP; otherwise a lightweight
+        ``claude --print`` call is used (no tool use, no streaming).
         """
         import os
         import shutil
@@ -457,6 +460,30 @@ class InsightsService:
         if model_config:
             effective_config.update({k: v for k, v in model_config.items() if v is not None})
 
+        # OpenAI-first path: when the configured provider speaks the OpenAI
+        # HTTP API, summarize via the provider (no Claude CLI needed, and
+        # no WebSocket streaming — the raw JSON would pollute the chat UI).
+        provider_id = effective_config.get("provider", "openai")
+        if is_openai_compat(provider_id):
+            provider = get_provider(provider_id)
+            if isinstance(provider, OpenAICompatProvider):
+                model_value = effective_config.get("model") or None
+                logger.info(
+                    f"[InsightsService] Generating task via '{provider_id}' "
+                    f"(model={model_value})"
+                )
+                response_content = await provider.complete(
+                    summarization_prompt,
+                    model=model_value,
+                    model_config=effective_config,
+                )
+                if response_content.strip():
+                    return _parse_task_json(response_content)
+                return {"title": "", "description": ""}
+            # Non-OpenAICompat provider (shouldn't happen — is_openai_compat
+            # guards this) — fall through to the CLI path below.
+
+        # Claude CLI path (when the session is explicitly configured for Claude)
         # Use session's configured model, defaulting to haiku for fast summarization
         model_value = effective_config.get("model", "haiku")
 
