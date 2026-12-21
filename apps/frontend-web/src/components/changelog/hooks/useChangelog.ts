@@ -207,7 +207,9 @@ export function useChangelog() {
             selectedProjectId,
             selectedTaskIds
           );
-          if (result.success && result.data) {
+          // Never overwrite the current version with undefined — an empty
+          // version breaks changelog generation (422 from the backend).
+          if (result.success && result.data?.version) {
             setVersion(result.data.version);
             setVersionReason(result.data.reason);
           }
@@ -217,7 +219,7 @@ export function useChangelog() {
             selectedProjectId,
             previewCommits
           );
-          if (result.success && result.data) {
+          if (result.success && result.data?.version) {
             setVersion(result.data.version);
             setVersionReason(result.data.reason);
           }

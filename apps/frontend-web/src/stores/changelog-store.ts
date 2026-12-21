@@ -568,6 +568,13 @@ export async function generateChangelog(projectId: string): Promise<void> {
     }
   }
 
+  // Version is required by the backend; guard against an empty field so we
+  // never send a request that would fail validation with a 422.
+  if (!store.version || !store.version.trim()) {
+    store.setError('Please enter a version number');
+    return;
+  }
+
   store.setIsGenerating(true);
   store.setError(null);
   store.setGenerationProgress({

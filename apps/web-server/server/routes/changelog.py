@@ -456,26 +456,30 @@ async def read_existing_changelog(projectId: str = Path(...)):
 
 @router.post("/suggest-version")
 async def suggest_version(projectId: str = Path(...), request: SuggestVersionRequest = ...):
-    """Suggest next version based on tasks."""
+    """Suggest next version based on tasks.
+
+    Response contract (see frontend ipc.ts): ``{ version, reason }``.
+    """
     return {
         "success": True,
         "data": {
-            "suggestedVersion": "1.0.0",
-            "currentVersion": "0.0.0",
-            "bumpType": "minor"
+            "version": "1.0.0",
+            "reason": "No previous releases found; starting at 1.0.0"
         }
     }
 
 
 @router.post("/suggest-version-commits")
 async def suggest_version_from_commits(projectId: str = Path(...), request: SuggestVersionCommitsRequest = ...):
-    """Suggest version based on commits."""
+    """Suggest version based on commits.
+
+    Response contract (see frontend ipc.ts): ``{ version, reason }``.
+    """
     return {
         "success": True,
         "data": {
-            "suggestedVersion": "1.0.0",
-            "currentVersion": "0.0.0",
-            "bumpType": "minor"
+            "version": "1.0.0",
+            "reason": "No previous releases found; starting at 1.0.0"
         }
     }
 
