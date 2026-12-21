@@ -181,6 +181,14 @@ export interface API {
     closed: boolean;
     alreadyShipped: boolean;
   }>>;
+  publishTask: (taskId: string) => Promise<IPCResult<{
+    branch: string;
+    baseBranch: string;
+    prUrl: string | null;
+    prNumber: number | null;
+    prReused: boolean;
+    commitsAhead: number | null;
+  }>>;
   getForkInfo: (projectPath: string) => Promise<IPCResult<{
     isFork: boolean;
     origin: string;

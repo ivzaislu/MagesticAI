@@ -3407,6 +3407,195 @@ async def ship_task(task_id: str):
     }
 
 
+@router.post("/{task_id}/publish")
+async def publish_task(task_id: str):
+    """
+    Publish completed work to GitHub as a separate branch + PR.
+
+    For tasks whose changes already landed in the project checkout (e.g.
+    merged into main) and which no longer have a worktree: create branch
+    ``magestic-ai/{spec_id}`` at the checkout's current HEAD, push it, and
+    open a PR against the checkout's base branch — the merge into the base
+    can happen on GitHub later.  Idempotent: an existing OPEN PR for the
+    same head branch is reused.  When a worktree does exist, the regular
+    worktree PR flow is used instead.
+    """
+    import subprocess
+
+    if ":" not in task_id:
+        return {"success": False, "error": "Task ID must include project ID (format: project_id:spec_id)"}
+
+    project_id, spec_id = task_id.split(":", 1)
+    projects_file = get_data_file("projects.json")
+    if not projects_file.exists():
+        return {"success": False, "error": "Projects file not found"}
+
+    projects_data = json.loads(projects_file.read_text())
+
+    project = None
+    if isinstance(projects_data, dict):
+        project = projects_data.get(project_id)
+    else:
+        for p in projects_data:
+            if isinstance(p, dict) and p.get("id") == project_id:
+                project = p
+                break
+    if not project:
+        return {"success": False, "error": f"Project not found: {project_id}"}
+
+    project_path = Path(project["path"])
+    spec_dir = project_path / ".magestic-ai" / "specs" / spec_id
+    if not spec_dir.exists():
+        return {"success": False, "error": f"Task {task_id} not found"}
+
+    # When a worktree still exists, the regular worktree PR flow applies.
+    worktree_path = project_path / ".magestic-ai" / "worktrees" / "tasks" / spec_id
+    if worktree_path.exists():
+        return await create_pr_from_task(task_id)
+
+    def _git(args: list[str], timeout: int = 60):
+        return subprocess.run(
+            ["git", *args],
+            cwd=str(project_path),
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+        )
+
+    # Publish point: current HEAD of the project checkout.
+    try:
+        head = _git(["rev-parse", "HEAD"])
+    except Exception as e:
+        return {"success": False, "error": f"Could not read project HEAD: {e}"}
+    if head.returncode != 0:
+        return {"success": False, "error": "Project path is not a git repository"}
+    head_sha = head.stdout.strip()
+
+    base_result = _git(["rev-parse", "--abbrev-ref", "HEAD"])
+    base_branch = base_result.stdout.strip() if base_result.returncode == 0 else ""
+    if not base_branch or base_branch == "HEAD":
+        base_branch = "main"
+
+    branch = f"magestic-ai/{spec_id}"
+
+    # Push HEAD to the publish branch (force-with-lease when histories diverge).
+    try:
+        push = _git(["push", "origin", f"{head_sha}:refs/heads/{branch}"])
+        if push.returncode != 0:
+            push = _git(["push", "--force-with-lease", "origin", f"{head_sha}:refs/heads/{branch}"])
+        if push.returncode != 0:
+            return {"success": False, "error": f"Failed to push branch: {(push.stderr or '').strip()}"}
+    except subprocess.TimeoutExpired:
+        return {"success": False, "error": "Push timed out"}
+    except Exception as e:
+        return {"success": False, "error": f"Failed to push branch: {e}"}
+
+    # How far the publish point is ahead of the base branch (informational).
+    commits_ahead = None
+    try:
+        cnt = _git(["rev-list", "--count", f"origin/{base_branch}..{head_sha}"], timeout=15)
+        if cnt.returncode == 0:
+            commits_ahead = int(cnt.stdout.strip())
+    except Exception:
+        pass
+
+    from .github import run_gh_command
+
+    # Load task metadata once — used for PR title/body and issue linking.
+    req_file = spec_dir / "requirements.json"
+    reqs: dict = {}
+    if req_file.exists():
+        try:
+            reqs = json.loads(req_file.read_text())
+        except json.JSONDecodeError:
+            reqs = {}
+
+    # Reuse an OPEN PR for this branch when one exists.
+    pr_url = None
+    pr_number = None
+    reused = False
+    view = run_gh_command(["pr", "view", branch, "--json", "state,url,number"], cwd=str(project_path))
+    if view["success"]:
+        try:
+            view_data = json.loads(view["output"])
+            if view_data.get("state") == "OPEN":
+                pr_url = view_data.get("url")
+                pr_number = view_data.get("number")
+                reused = True
+        except json.JSONDecodeError:
+            pass
+
+    if not reused:
+        pr_title = reqs.get("title") or reqs.get("taskTitle") or f"magestic-ai: {spec_id}"
+        pr_body = reqs.get("description") or reqs.get("taskDescription") or ""
+        if not pr_body:
+            spec_file = spec_dir / "spec.md"
+            if spec_file.exists():
+                try:
+                    pr_body = spec_file.read_text()[:2000]
+                except OSError:
+                    pr_body = ""
+        pr_body = (pr_body or "").strip()
+        pr_body += (
+            f"\n\n_Published from MagesticAI task `{spec_id}` "
+            f"({head_sha[:8]}); merge into `{base_branch}` when ready._"
+        )
+
+        metadata = reqs.get("metadata") if isinstance(reqs.get("metadata"), dict) else {}
+        issue_number = metadata.get("githubIssueNumber")
+        if issue_number is None and isinstance(reqs.get("githubIssue"), dict):
+            issue_number = reqs["githubIssue"].get("number")
+        if issue_number and f"Fixes #{issue_number}" not in pr_body:
+            pr_body += f"\n\nFixes #{issue_number}"
+
+        gh_result = run_gh_command(
+            ["pr", "create", "--head", branch, "--base", base_branch,
+             "--title", pr_title, "--body", pr_body],
+            cwd=str(project_path),
+        )
+        if gh_result["success"]:
+            pr_url = (gh_result.get("output") or "").strip()
+            if pr_url:
+                import re as _re
+                m = _re.search(r"/pull/(\d+)", pr_url)
+                if m:
+                    pr_number = int(m.group(1))
+        else:
+            err = gh_result.get("error") or "unknown error"
+            return {
+                "success": False,
+                "error": f"Branch '{branch}' was pushed, but PR creation failed: {err}",
+                "data": {"branch": branch, "baseBranch": base_branch, "commitsAhead": commits_ahead},
+            }
+
+    # Persist publish state so the Ship flow can reuse this PR.
+    updates = {"publishedBranch": branch, "publishedAt": datetime.now().isoformat()}
+    if pr_number:
+        updates["githubPrNumber"] = pr_number
+    if pr_url:
+        updates["githubPrUrl"] = pr_url
+    if req_file.exists():
+        try:
+            reqs = json.loads(req_file.read_text())
+            md = reqs.setdefault("metadata", {})
+            md.update(updates)
+            req_file.write_text(json.dumps(reqs, indent=2))
+        except (json.JSONDecodeError, OSError) as e:
+            logger.warning(f"Could not persist publish state to requirements.json: {e}")
+
+    return {
+        "success": True,
+        "data": {
+            "branch": branch,
+            "baseBranch": base_branch,
+            "prUrl": pr_url,
+            "prNumber": pr_number,
+            "prReused": reused,
+            "commitsAhead": commits_ahead,
+        },
+    }
+
+
 @router.post("/{task_id}/worktree/merge")
 async def merge_worktree(task_id: str, options: WorktreeMergeOptions = None):
     """

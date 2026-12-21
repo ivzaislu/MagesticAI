@@ -172,6 +172,16 @@
     "success": "Tâche livrée",
     "failed": "Échec du Ship"
   },
+  "publish": {
+    "button": "Publier sur GitHub",
+    "confirmTitle": "Publier cette tâche sur GitHub ?",
+    "confirmDescription": "Crée une branche séparée à partir de l'état actuel du projet, la pousse et ouvre une pull request. Vous pourrez la fusionner dans la branche de base sur GitHub quand vous voulez.",
+    "confirmAction": "Publier",
+    "cancel": "Annuler",
+    "publishing": "Publication en cours...",
+    "success": "Publié sur GitHub",
+    "failed": "Échec de la publication"
+  },
   "notifications": {
     "profileSwitch": {
       "title": "Profil Claude changé",
