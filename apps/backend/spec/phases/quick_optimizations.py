@@ -226,6 +226,32 @@ def create_quick_spec_from_template(
     return spec_file, plan_file
 
 
+def ensure_plan_subtask_statuses(plan_file: Path) -> int:
+    """Fill in missing 'status' fields on plan subtasks (default: 'pending').
+
+    LLM-generated plans (quick-spec agent, planner follow-ups) sometimes omit
+    the status field on subtasks. Downstream consumers (get_next_subtask,
+    count_subtasks_detailed, the web UI) expect it — without it the coder
+    exits instantly with "No pending subtasks found".
+
+    Returns the number of subtasks patched.
+    """
+    plan_file = Path(plan_file)
+    if not plan_file.exists():
+        return 0
+
+    plan = json.loads(plan_file.read_text(encoding="utf-8"))
+    patched = 0
+    for phase in plan.get("phases", []):
+        for subtask in phase.get("subtasks", []):
+            if "status" not in subtask:
+                subtask["status"] = "pending"
+                patched += 1
+    if patched:
+        plan_file.write_text(json.dumps(plan, indent=2), encoding="utf-8")
+    return patched
+
+
 def should_use_template_mode(task_description: str) -> bool:
     """Determine if template mode should be used.
 

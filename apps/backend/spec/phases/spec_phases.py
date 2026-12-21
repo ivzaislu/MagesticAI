@@ -87,6 +87,21 @@ Create:
                 if not plan_file.exists():
                     writer.create_minimal_plan(self.spec_dir, self.task_description)
 
+                # Normalize LLM-written plan: subtasks sometimes lack the
+                # "status" field, which breaks get_next_subtask() and the UI.
+                try:
+                    from .quick_optimizations import ensure_plan_subtask_statuses
+                    patched = ensure_plan_subtask_statuses(plan_file)
+                    if patched:
+                        self.ui.print_status(
+                            f"Normalized plan: added 'pending' status to {patched} subtask(s)",
+                            "info",
+                        )
+                except OSError as e:
+                    self.ui.print_status(
+                        f"Could not normalize plan statuses: {e}", "warning"
+                    )
+
                 self.ui.print_status("Quick spec created", "success")
                 return PhaseResult(
                     "quick_spec", True, [str(spec_file), str(plan_file)], [], attempt
