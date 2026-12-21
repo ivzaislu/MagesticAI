@@ -9,8 +9,8 @@ summarized and passed as context to subsequent phases.
 
 from pathlib import Path
 
-from core.auth import require_auth_token
-from core.simple_client import create_simple_client
+from phase_config import get_provider_extra_kwargs, infer_provider_from_model
+from providers.factory import get_provider
 
 
 async def summarize_phase_output(
@@ -22,7 +22,10 @@ async def summarize_phase_output(
     """
     Summarize phase output to a concise summary for subsequent phases.
 
-    Uses Sonnet for cost efficiency since this is a simple summarization task.
+    The model string routes the summarization through the provider factory:
+    Claude models use the Agent SDK (OAuth token required), everything else
+    runs through the matching OpenAI-compatible provider — no Claude account
+    needed for the default path.
 
     Args:
         phase_name: Name of the completed phase (e.g., 'discovery', 'requirements')
@@ -33,8 +36,6 @@ async def summarize_phase_output(
     Returns:
         Concise summary of key findings, decisions, and insights from the phase
     """
-    # Validate auth token
-    require_auth_token()
 
     # Limit input size to avoid token overflow
     max_input_chars = 15000
@@ -58,15 +59,34 @@ Be concise and use bullet points. Skip boilerplate and meta-commentary.
 ## Summary:
 """
 
-    client = create_simple_client(
-        agent_type="spec_compaction",
-        model=model,
-        system_prompt=(
-            "You are a concise technical summarizer. Extract only the most "
-            "critical information from phase outputs. Use bullet points. "
-            "Focus on decisions, discoveries, and actionable insights."
-        ),
+    # Create client routed by the model string (Claude SDK vs provider factory)
+    provider_name = infer_provider_from_model(model)
+    system_prompt = (
+        "You are a concise technical summarizer. Extract only the most "
+        "critical information from phase outputs. Use bullet points. "
+        "Focus on decisions, discoveries, and actionable insights."
     )
+
+    if provider_name == "claude":
+        # Claude path: OAuth token required (direct API keys are not supported)
+        from core.auth import require_auth_token
+        from core.simple_client import create_simple_client
+
+        require_auth_token()
+        client = create_simple_client(
+            agent_type="spec_compaction",
+            model=model,
+            system_prompt=system_prompt,
+        )
+    else:
+        # Non-Claude: plain chat provider. The minimal adapter sends a single
+        # user message, so the system prompt is folded into the prompt.
+        prompt = f"{system_prompt}\n\n{prompt}"
+        client = get_provider(
+            provider_name,
+            phase="spec_compaction",
+            **get_provider_extra_kwargs(provider_name, model),
+        )
 
     try:
         async with client:

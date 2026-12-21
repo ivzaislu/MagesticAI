@@ -73,13 +73,14 @@ Examples:
   python magestic-ai/run.py --spec 001 --qa-status      # Check QA validation status
 
 Prerequisites:
-  1. Create a spec first: claude /spec
-  2. Run 'claude setup-token' and set CLAUDE_CODE_OAUTH_TOKEN
+  1. Create a spec first: python spec_runner.py --task "..." (or via the web UI)
 
-Environment Variables:
-  CLAUDE_CODE_OAUTH_TOKEN  Your Claude Code OAuth token (required)
-                           Get it by running: claude setup-token
-  AUTO_BUILD_MODEL         Override default model (optional)
+Environment Variables (OpenAI-first — no Anthropic account needed):
+  OPENAI_COMPATIBLE_BASE_URL  OpenAI-compatible server base URL
+  OPENAI_COMPATIBLE_API_KEY   API key for the OpenAI-compatible server
+  DEFAULT_MODEL_ID            Default model (e.g. openai:gpt-4o-mini)
+  AUTO_BUILD_MODEL            Override default model (optional)
+  CLAUDE_CODE_OAUTH_TOKEN     Only for Claude models (optional claude-agent-sdk)
         """,
     )
 

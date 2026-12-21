@@ -191,11 +191,12 @@ class SpecOrchestrator:
                 return
 
             # Summarize the output
-            # Use sonnet shorthand - will resolve via API Profile if configured
+            # Use the pipeline's model so summarization follows the configured
+            # provider (no Claude requirement on the OpenAI-first path)
             summary = await summarize_phase_output(
                 phase_name,
                 phase_output,
-                model="sonnet",
+                model=self.model,
                 target_words=500,
             )
 

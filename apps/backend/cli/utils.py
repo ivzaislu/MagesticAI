@@ -107,33 +107,50 @@ def find_spec(project_dir: Path, spec_identifier: str) -> Path | None:
     return None
 
 
-def validate_environment(spec_dir: Path) -> bool:
+def validate_environment(spec_dir: Path, model: str | None = None) -> bool:
     """
     Validate that the environment is set up correctly.
+
+    The Claude OAuth check only applies when the resolved model routes to
+    Claude.  OpenAI-compatible / Ollama / Codex / Gemini runs authenticate
+    with their own credentials and must not require a Claude token.
+
+    Args:
+        spec_dir: Spec directory to validate.
+        model: CLI model string; when omitted, the spec's configured
+            model (task_metadata.json / phase default) is resolved.
 
     Returns:
         True if valid, False otherwise (with error messages printed)
     """
     valid = True
 
-    # Check for OAuth token (API keys are not supported)
-    if not get_auth_token():
-        print("Error: No OAuth token found")
-        print("\nMagestic AI requires Claude Code OAuth authentication.")
-        print("Direct API keys (ANTHROPIC_API_KEY) are not supported.")
-        print("\nTo authenticate, run:")
-        print("  claude setup-token")
-        valid = False
-    else:
-        # Show which auth source is being used
-        source = get_auth_token_source()
-        if source:
-            print(f"Auth: {source}")
+    from phase_config import get_phase_model, infer_provider_from_model
 
-        # Show custom base URL if set
-        base_url = os.environ.get("ANTHROPIC_BASE_URL")
-        if base_url:
-            print(f"API Endpoint: {base_url}")
+    effective_model = model or get_phase_model(spec_dir, "coding", None)
+    provider = infer_provider_from_model(effective_model)
+
+    if provider == "claude":
+        # Claude path: OAuth token required (API keys are not supported)
+        if not get_auth_token():
+            print("Error: No OAuth token found")
+            print("\nMagestic AI requires Claude Code OAuth authentication.")
+            print("Direct API keys (ANTHROPIC_API_KEY) are not supported.")
+            print("\nTo authenticate, run:")
+            print("  claude setup-token")
+            valid = False
+        else:
+            # Show which auth source is being used
+            source = get_auth_token_source()
+            if source:
+                print(f"Auth: {source}")
+
+            # Show custom base URL if set
+            base_url = os.environ.get("ANTHROPIC_BASE_URL")
+            if base_url:
+                print(f"API Endpoint: {base_url}")
+    else:
+        print(f"Auth: not required (model routes to {provider} provider)")
 
     # Check for spec.md in spec directory
     spec_file = spec_dir / "spec.md"
