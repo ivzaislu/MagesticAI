@@ -162,6 +162,16 @@
     "createdSuccessfully": "criada com sucesso",
     "failed": "Falha ao criar PR"
   },
+  "ship": {
+    "button": "Ship",
+    "confirmTitle": "Publicar esta tarefa?",
+    "confirmDescription": "Isso cria a pull request, publica um comentário de resumo na issue do GitHub vinculada e fecha a issue. A PR permanece aberta — você faz o merge manualmente no GitHub.",
+    "confirmAction": "Publicar",
+    "cancel": "Cancelar",
+    "shipping": "Publicando...",
+    "success": "Tarefa publicada",
+    "failed": "Falha ao publicar"
+  },
   "notifications": {
     "profileSwitch": {
       "title": "Perfil do Claude alterado",

@@ -350,6 +350,7 @@ export const webAPI: API & { _isWebMode: boolean } = {
   discardWorktree: (taskId: string) => post(`/tasks/${taskId}/worktree/discard`),
   createPRFromTask: (taskId: string, options?: { title?: string; body?: string; draft?: boolean; baseBranch?: string; targetRepo?: string }) =>
     post(`/tasks/${taskId}/worktree/create-pr`, options || {}),
+  shipTask: (taskId: string) => post(`/tasks/${taskId}/ship`),
   getForkInfo: (projectPath: string) =>
     get(`/github/fork-info?project_path=${encodeURIComponent(projectPath)}`),
   listWorktrees: (projectId: string) => get(`/projects/${projectId}/worktrees`),

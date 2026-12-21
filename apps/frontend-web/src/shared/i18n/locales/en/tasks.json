@@ -167,6 +167,16 @@
     "createdSuccessfully": "created successfully",
     "failed": "Failed to create PR"
   },
+  "ship": {
+    "button": "Ship",
+    "confirmTitle": "Ship this task?",
+    "confirmDescription": "This creates the pull request, posts a summary comment on the linked GitHub issue and closes the issue. The PR stays open — you merge it manually on GitHub.",
+    "confirmAction": "Ship",
+    "cancel": "Cancel",
+    "shipping": "Shipping...",
+    "success": "Task shipped",
+    "failed": "Ship failed"
+  },
   "notifications": {
     "profileSwitch": {
       "title": "Switched Claude profile",

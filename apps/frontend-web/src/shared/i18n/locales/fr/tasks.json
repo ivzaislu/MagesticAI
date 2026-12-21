@@ -162,6 +162,16 @@
     "createdSuccessfully": "créée avec succès",
     "failed": "Échec de la création de la PR"
   },
+  "ship": {
+    "button": "Ship",
+    "confirmTitle": "Livrer cette tâche ?",
+    "confirmDescription": "Cela crée la pull request, publie un commentaire récapitulatif sur l'issue GitHub liée puis ferme l'issue. La PR reste ouverte — vous la fusionnez manuellement sur GitHub.",
+    "confirmAction": "Livrer",
+    "cancel": "Annuler",
+    "shipping": "Livraison en cours...",
+    "success": "Tâche livrée",
+    "failed": "Échec du Ship"
+  },
   "notifications": {
     "profileSwitch": {
       "title": "Profil Claude changé",

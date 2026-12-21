@@ -172,6 +172,15 @@ export interface API {
     baseBranch?: string;
     targetRepo?: string;
   }) => Promise<IPCResult<{ prUrl: string; prNumber: number | null; branch: string; baseBranch: string }>>;
+  shipTask: (taskId: string) => Promise<IPCResult<{
+    prUrl: string | null;
+    prNumber: number | null;
+    prReused: boolean;
+    issueNumber: number | null;
+    commented: boolean;
+    closed: boolean;
+    alreadyShipped: boolean;
+  }>>;
   getForkInfo: (projectPath: string) => Promise<IPCResult<{
     isFork: boolean;
     origin: string;
