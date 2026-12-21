@@ -11,10 +11,11 @@ used instead so Ship never breaks on a missing/unreachable model.
 """
 
 import json
+import logging
 import sys
 from pathlib import Path
 
-from loguru import logger
+logger = logging.getLogger(__name__)
 
 
 def _backend_on_path() -> None:
