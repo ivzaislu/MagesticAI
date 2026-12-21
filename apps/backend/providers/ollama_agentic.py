@@ -57,9 +57,14 @@ from pathlib import Path
 from typing import Any
 
 from providers import BaseLLMProvider
+from providers.tool_repeat_guard import (
+    CORRECTIVE_SUFFIX_TEMPLATE,
+    ToolRepeatGuard,
+)
 from providers.types import (
     AssistantMessage,
     TextBlock,
+    ToolResultBlock,
     ToolUseBlock,
     UserMessage,
 )
@@ -127,6 +132,10 @@ class OllamaAgenticProvider(BaseLLMProvider):
         max_turns: Maximum conversation turns before stopping (prevents
             infinite loops).  ``None`` (default) resolves to
             ``OLLAMA_MAX_TURNS`` env var if set, else ``_DEFAULT_MAX_TURNS``.
+        repeat_guard_threshold: Consecutive identical failing tool calls
+            before the repeat guard intervenes (corrective warning, then
+            session halt).  ``None`` (default) resolves to
+            ``AGENTIC_REPEAT_GUARD_THRESHOLD`` env var if set, else 5.
         tool_names: List of tool names to enable.  Defaults to all six.
         extra_options: Ollama model parameters (temperature, etc.).
     """
@@ -138,6 +147,7 @@ class OllamaAgenticProvider(BaseLLMProvider):
         timeout: int = _DEFAULT_TIMEOUT,
         working_dir: Path | str = Path("."),
         max_turns: int | None = None,
+        repeat_guard_threshold: int | None = None,
         tool_names: list[str] | None = None,
         extra_options: dict[str, Any] | None = None,
     ) -> None:
@@ -148,6 +158,7 @@ class OllamaAgenticProvider(BaseLLMProvider):
         self._timeout = timeout
         self._working_dir = Path(working_dir).resolve()
         self._max_turns = max_turns
+        self._repeat_guard = ToolRepeatGuard(repeat_guard_threshold)
         self._extra_options: dict[str, Any] = extra_options or {}
         # Default to 32K context for complex tasks
         if "num_ctx" not in self._extra_options:
@@ -293,7 +304,51 @@ class OllamaAgenticProvider(BaseLLMProvider):
                         json.dumps(tool_args, default=str)[:200],
                     )
 
+                    # Repeat guard: a broken call (e.g. prose fragments
+                    # smuggled in as arguments by a local model) that keeps
+                    # failing must not spin the loop forever.
+                    repeat_key = ToolRepeatGuard.key_for(tool_name, tool_args)
+                    if self._repeat_guard.should_halt(repeat_key):
+                        logger.warning(
+                            "Repeat guard: halting session — identical "
+                            "failing tool call %s repeated after the "
+                            "corrective warning",
+                            tool_name,
+                        )
+                        yield AssistantMessage(content=[TextBlock(
+                            text=(
+                                "[Stopped: the model repeated an identical "
+                                "failing tool call after the repeat-guard "
+                                "warning. Ending the session to avoid an "
+                                "infinite loop.]"
+                            )
+                        )])
+                        return
+
                     result = await self._executor.execute(tool_name, tool_args)
+
+                    if result.is_error:
+                        if self._repeat_guard.note_failure(repeat_key):
+                            logger.warning(
+                                "Repeat guard: tool call %s(%s) failed %d "
+                                "times in a row — appending corrective "
+                                "warning",
+                                tool_name,
+                                json.dumps(tool_args, default=str)[:120],
+                                self._repeat_guard.threshold,
+                            )
+                            result = ToolResultBlock(
+                                content=(
+                                    f"{result.content}"
+                                    + CORRECTIVE_SUFFIX_TEMPLATE.format(
+                                        threshold=self._repeat_guard.threshold
+                                    )
+                                ),
+                                is_error=True,
+                            )
+                    else:
+                        self._repeat_guard.note_success(repeat_key)
+
                     tool_result_blocks.append(result)
 
                     # Format result for Ollama API (tool role message)

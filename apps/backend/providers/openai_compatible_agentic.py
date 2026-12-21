@@ -49,9 +49,14 @@ from pathlib import Path
 from typing import Any
 
 from providers import BaseLLMProvider
+from providers.tool_repeat_guard import (
+    CORRECTIVE_SUFFIX_TEMPLATE,
+    ToolRepeatGuard,
+)
 from providers.types import (
     AssistantMessage,
     TextBlock,
+    ToolResultBlock,
     ToolUseBlock,
     UserMessage,
 )
@@ -121,6 +126,10 @@ class OpenAICompatibleAgenticProvider(BaseLLMProvider):
         max_turns: Maximum conversation turns before halting (loop safety).
             ``None`` (default) resolves to ``OPENAI_COMPATIBLE_MAX_TURNS``
             env var if set, else ``_DEFAULT_MAX_TURNS``.
+        repeat_guard_threshold: Consecutive identical failing tool calls
+            before the repeat guard intervenes (corrective warning, then
+            session halt).  ``None`` (default) resolves to
+            ``AGENTIC_REPEAT_GUARD_THRESHOLD`` env var if set, else 5.
         tool_names: Tool names to expose to the model.
         extra_headers: Additional headers (e.g. OpenRouter routing hints).
         extra_options: Additional request body fields (temperature, max_tokens,
@@ -135,6 +144,7 @@ class OpenAICompatibleAgenticProvider(BaseLLMProvider):
         timeout: int = _DEFAULT_TIMEOUT,
         working_dir: Path | str = Path("."),
         max_turns: int | None = None,
+        repeat_guard_threshold: int | None = None,
         tool_names: list[str] | None = None,
         extra_headers: dict[str, str] | None = None,
         extra_options: dict[str, Any] | None = None,
@@ -147,6 +157,7 @@ class OpenAICompatibleAgenticProvider(BaseLLMProvider):
         self._timeout = timeout
         self._working_dir = Path(working_dir).resolve()
         self._max_turns = max_turns
+        self._repeat_guard = ToolRepeatGuard(repeat_guard_threshold)
         self._extra_headers: dict[str, str] = extra_headers or {}
         self._extra_options: dict[str, Any] = extra_options or {}
         self._pending_prompt: str | None = None
@@ -160,11 +171,12 @@ class OpenAICompatibleAgenticProvider(BaseLLMProvider):
 
         logger.debug(
             "OpenAICompatibleAgenticProvider created: model=%s base_url=%s "
-            "tools=%s max_turns=%d has_api_key=%s",
+            "tools=%s max_turns=%d repeat_guard=%d has_api_key=%s",
             model,
             self._base_url,
             effective_tools,
             max_turns,
+            self._repeat_guard.threshold,
             bool(self._api_key),
         )
 
@@ -277,9 +289,56 @@ class OpenAICompatibleAgenticProvider(BaseLLMProvider):
                         call["name"],
                         json.dumps(call["args"], default=str)[:200],
                     )
+
+                    # Repeat guard: a broken call (e.g. prose fragments
+                    # smuggled in as a command by a local model) that keeps
+                    # failing must not spin the loop forever.
+                    repeat_key = ToolRepeatGuard.key_for(
+                        call["name"], call["args"]
+                    )
+                    if self._repeat_guard.should_halt(repeat_key):
+                        logger.warning(
+                            "Repeat guard: halting session — identical "
+                            "failing tool call %s repeated after the "
+                            "corrective warning",
+                            call["name"],
+                        )
+                        yield AssistantMessage(content=[TextBlock(
+                            text=(
+                                "[Stopped: the model repeated an identical "
+                                "failing tool call after the repeat-guard "
+                                "warning. Ending the session to avoid an "
+                                "infinite loop.]"
+                            )
+                        )])
+                        return
+
                     result = await self._executor.execute(
                         call["name"], call["args"]
                     )
+
+                    if result.is_error:
+                        if self._repeat_guard.note_failure(repeat_key):
+                            logger.warning(
+                                "Repeat guard: tool call %s(%s) failed %d "
+                                "times in a row — appending corrective "
+                                "warning",
+                                call["name"],
+                                json.dumps(call["args"], default=str)[:120],
+                                self._repeat_guard.threshold,
+                            )
+                            result = ToolResultBlock(
+                                content=(
+                                    f"{result.content}"
+                                    + CORRECTIVE_SUFFIX_TEMPLATE.format(
+                                        threshold=self._repeat_guard.threshold
+                                    )
+                                ),
+                                is_error=True,
+                            )
+                    else:
+                        self._repeat_guard.note_success(repeat_key)
+
                     tool_result_blocks.append(result)
 
                     result_content = result.content
