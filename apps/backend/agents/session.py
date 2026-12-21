@@ -6,12 +6,17 @@ Handles running agent sessions and post-session processing including
 memory updates and recovery tracking.
 """
 
+from __future__ import annotations
+
 import json
 import logging
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import TYPE_CHECKING
 
-from claude_agent_sdk import ClaudeSDKClient
+# claude-agent-sdk is an optional dependency; only needed for type checking
+if TYPE_CHECKING:  # pragma: no cover
+    from claude_agent_sdk import ClaudeSDKClient
 from core.error_utils import (
     is_authentication_error,
     is_rate_limit_error,

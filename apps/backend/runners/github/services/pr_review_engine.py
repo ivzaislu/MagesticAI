@@ -123,7 +123,7 @@ class PRReviewEngine:
         context: PRContext,
     ) -> dict | list[PRReviewFinding]:
         """Run a single review pass and return findings or scan result."""
-        from core.client import create_client
+        from providers.factory import create_llm_client
 
         pass_prompt = self.prompt_manager.get_review_pass_prompt(review_pass)
 
@@ -226,10 +226,11 @@ class PRReviewEngine:
             else self.project_dir
         )
 
-        client = create_client(
-            project_dir=project_root,
-            spec_dir=self.github_dir,
-            model=self.config.model,
+        client = create_llm_client(
+            project_root,
+            self.github_dir,
+            self.config.model,
+            phase="utility",
             agent_type="pr_reviewer",  # Read-only - no bash, no edits
         )
 
@@ -463,7 +464,7 @@ class PRReviewEngine:
 
     async def _run_structural_pass(self, context: PRContext) -> str:
         """Run the structural review pass."""
-        from core.client import create_client
+        from providers.factory import create_llm_client
 
         # Load the structural prompt file
         prompt_file = (
@@ -487,10 +488,11 @@ class PRReviewEngine:
             else self.project_dir
         )
 
-        client = create_client(
-            project_dir=project_root,
-            spec_dir=self.github_dir,
-            model=self.config.model,
+        client = create_llm_client(
+            project_root,
+            self.github_dir,
+            self.config.model,
+            phase="utility",
             agent_type="pr_reviewer",  # Read-only - no bash, no edits
         )
 
@@ -511,7 +513,7 @@ class PRReviewEngine:
 
     async def _run_ai_triage_pass(self, context: PRContext) -> str:
         """Run the AI comment triage pass."""
-        from core.client import create_client
+        from providers.factory import create_llm_client
 
         if not context.ai_bot_comments:
             return "[]"
@@ -543,10 +545,11 @@ class PRReviewEngine:
             else self.project_dir
         )
 
-        client = create_client(
-            project_dir=project_root,
-            spec_dir=self.github_dir,
-            model=self.config.model,
+        client = create_llm_client(
+            project_root,
+            self.github_dir,
+            self.config.model,
+            phase="utility",
             agent_type="pr_reviewer",  # Read-only - no bash, no edits
         )
 

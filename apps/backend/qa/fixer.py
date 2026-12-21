@@ -9,11 +9,17 @@ Memory Integration:
 - Saves fix outcomes and learnings after session
 """
 
+from __future__ import annotations
+
 from pathlib import Path
+from typing import TYPE_CHECKING
+
+# claude-agent-sdk is an optional dependency; only needed for type checking
+if TYPE_CHECKING:  # pragma: no cover
+    from claude_agent_sdk import ClaudeSDKClient
 
 # Memory integration for cross-session learning
 from agents.memory_manager import get_graphiti_context, save_session_memory
-from claude_agent_sdk import ClaudeSDKClient
 from debug import debug, debug_detailed, debug_error, debug_section, debug_success
 from security.tool_input_validator import get_safe_tool_input
 from task_logger import (

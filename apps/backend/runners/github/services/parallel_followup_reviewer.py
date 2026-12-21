@@ -27,7 +27,17 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from ..models import FollowupReviewContext
 
-from claude_agent_sdk import AgentDefinition
+try:
+    from claude_agent_sdk import AgentDefinition
+except ImportError:  # optional dependency — fail with a clear hint at use
+    class AgentDefinition:  # type: ignore[no-redef]
+        """Placeholder when claude-agent-sdk is not installed."""
+
+        def __init__(self, *args: object, **kwargs: object) -> None:
+            raise ImportError(
+                "Parallel PR reviewers require the optional 'claude-agent-sdk' "
+                "package (SDK subagents). Install: pip install claude-agent-sdk"
+            )
 
 try:
     from ...core.client import create_client

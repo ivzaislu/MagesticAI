@@ -12,6 +12,8 @@ The client factory now uses AGENT_CONFIGS from agents/tools_pkg/models.py as the
 single source of truth for phase-aware tool and MCP server configuration.
 """
 
+from __future__ import annotations
+
 import copy
 import json
 import logging
@@ -19,7 +21,7 @@ import os
 import threading
 import time
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 logger = logging.getLogger(__name__)
 
@@ -88,6 +90,10 @@ def _patch_sdk_message_parser() -> None:
                 raise
 
         _parser.parse_message = _patched_parse
+    except ModuleNotFoundError:
+        # Optional dependency not installed — nothing to patch. The SDK path
+        # only fails later (create_client), with a clear install hint.
+        logger.debug("claude-agent-sdk not installed; parser patch skipped")
     except Exception as e:
         logger.warning(f"Failed to patch SDK message parser: {e}")
 
@@ -201,11 +207,17 @@ from agents.tools_pkg import (
     get_required_mcp_servers,
     is_tools_available,
 )
-from claude_agent_sdk import ClaudeAgentOptions, ClaudeSDKClient
-from claude_agent_sdk.types import HookMatcher
 from core.auth import get_sdk_env_vars, require_auth_token
 from prompts_pkg.project_context import detect_project_capabilities, load_project_index
 from security import bash_security_hook
+
+# NOTE: claude-agent-sdk is an OPTIONAL dependency in this fork (OpenAI-first).
+# This module must import cleanly without it; the SDK symbols are imported
+# lazily inside create_client(), which raises a clear install hint when the
+# package is missing.
+if TYPE_CHECKING:  # pragma: no cover
+    from claude_agent_sdk import ClaudeAgentOptions, ClaudeSDKClient
+    from claude_agent_sdk.types import HookMatcher
 
 
 def _validate_custom_mcp_server(server: dict) -> bool:
@@ -544,6 +556,19 @@ def create_client(
        (see security.py for ALLOWED_COMMANDS)
     4. Tool filtering - Each agent type only sees relevant tools (prevents misuse)
     """
+    # Lazy import: claude-agent-sdk is optional; fail with an actionable error
+    # when it is not installed instead of an ImportError at module import time.
+    try:
+        from claude_agent_sdk import ClaudeAgentOptions, ClaudeSDKClient
+        from claude_agent_sdk.types import HookMatcher
+    except ImportError as exc:
+        raise ImportError(
+            "Claude models require the optional 'claude-agent-sdk' package.\n"
+            "Install it with:  pip install claude-agent-sdk\n"
+            "Or select an OpenAI-compatible model instead "
+            "(e.g. 'openai:gpt-4o-mini' or an ollama:* model)."
+        ) from exc
+
     oauth_token = require_auth_token()
     # Ensure SDK can access it via its expected env var
     os.environ["CLAUDE_CODE_OAUTH_TOKEN"] = oauth_token

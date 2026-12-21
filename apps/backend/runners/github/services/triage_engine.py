@@ -61,7 +61,7 @@ class TriageEngine:
         self, issue: dict, all_issues: list[dict]
     ) -> TriageResult:
         """Triage a single issue using AI."""
-        from core.client import create_client
+        from providers.factory import create_llm_client
 
         # Build context with issue and potential duplicates
         context = self.build_triage_context(issue, all_issues)
@@ -70,11 +70,13 @@ class TriageEngine:
         prompt = self.prompt_manager.get_triage_prompt()
         full_prompt = prompt + "\n\n---\n\n" + context
 
-        # Run AI
-        client = create_client(
-            project_dir=self.project_dir,
-            spec_dir=self.github_dir,
-            model=self.config.model,
+        # Run AI (routes to Claude SDK or OpenAI-compatible provider
+        # depending on the configured model)
+        client = create_llm_client(
+            self.project_dir,
+            self.github_dir,
+            self.config.model,
+            phase="utility",
             agent_type="qa_reviewer",
         )
 

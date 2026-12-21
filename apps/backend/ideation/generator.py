@@ -16,7 +16,7 @@ from pathlib import Path
 # Add magestic-ai to path
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from client import create_client
+from providers.factory import create_llm_client
 from phase_config import get_thinking_budget, resolve_model_id
 from ui import print_status
 
@@ -91,10 +91,11 @@ class IdeationGenerator:
             prompt += f"\n{additional_context}\n"
 
         # Create client with thinking budget
-        client = create_client(
+        client = create_llm_client(
             self.project_dir,
             self.output_dir,
             resolve_model_id(self.model),
+            phase="coding",
             max_thinking_tokens=self.thinking_budget,
         )
 
@@ -184,10 +185,11 @@ Common fixes:
 Write the fixed JSON to the file now.
 """
 
-        client = create_client(
+        client = create_llm_client(
             self.project_dir,
             self.output_dir,
             resolve_model_id(self.model),
+            phase="coding",
             max_thinking_tokens=self.thinking_budget,
         )
 

@@ -1,0 +1,13 @@
+# Optional Claude Agent SDK dependencies
+# ========================================
+# This fork is OpenAI-first: the core pipeline runs without these packages
+# via the providers/ layer (OpenAI API, Ollama, LM Studio, vLLM, OpenRouter).
+#
+# Install these ONLY if you want the Claude Agent SDK path:
+#   pip install -r requirements-claude.txt
+#
+# Requirements when installed:
+# - Claude Code OAuth token (CLAUDE_CODE_OAUTH_TOKEN env var or `claude setup-token`)
+# - Models routed to claude-* / sonnet / opus / haiku shorthands
+
+claude-agent-sdk>=0.1.16

@@ -26,8 +26,9 @@ from ui import (
     muted,
 )
 
-# Configuration - uses shorthand that resolves via API Profile if configured
-DEFAULT_MODEL = "sonnet"  # Changed from "opus" (fix #433)
+# Configuration - OpenAI-first default; any provider-prefixed model string
+# works (openai:*, ollama:*, claude-* shorthands resolve via API Profile)
+DEFAULT_MODEL = "openai:gpt-4o-mini"
 
 
 def setup_environment() -> Path:
