@@ -145,6 +145,30 @@ def _persist_cli_token_to_project(project_id: str) -> bool:
 # AI Analysis Helper
 # ============================================
 
+def _resolve_utility_model() -> str:
+    """Resolve the LLM model for AI helpers (OpenAI-first).
+
+    Priority: the unified ``defaultModel`` from ~/.magestic-ai/settings.json
+    (Settings UI, e.g. "openai:qwen4-35b-a3b-compact" pointing at Strata),
+    then ``DEFAULT_UTILITY_MODEL`` from phase_config ("openai:gpt-4o-mini").
+    Never hardcode a Claude model here — Claude support is optional.
+    """
+    settings_file = FilePath.home() / ".magestic-ai" / "settings.json"
+    if settings_file.exists():
+        try:
+            settings = json.loads(settings_file.read_text())
+            model = (settings.get("defaultModel") or "").strip()
+            if model:
+                return model
+        except (json.JSONDecodeError, OSError):
+            pass
+    backend_path = FilePath(__file__).parent.parent.parent.parent / "backend"
+    if str(backend_path) not in sys.path:
+        sys.path.insert(0, str(backend_path))
+    from phase_config import DEFAULT_UTILITY_MODEL
+    return DEFAULT_UTILITY_MODEL
+
+
 async def analyze_issue_with_ai(issue_data: dict, comments: list, project_path: str) -> dict:
     """
     Analyze a GitHub issue using AI.
@@ -180,7 +204,7 @@ async def analyze_issue_with_ai(issue_data: dict, comments: list, project_path: 
     try:
         client = create_simple_client(
             agent_type="batch_analysis",
-            model="claude-sonnet-4-20250514",
+            model=_resolve_utility_model(),  # Strata/OpenAI-first; no hardcoded Claude
             cwd=FilePath(project_path),
             max_turns=1,
         )
