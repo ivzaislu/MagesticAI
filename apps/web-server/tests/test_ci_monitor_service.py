@@ -1,0 +1,305 @@
+"""Unit tests for the CI feedback monitor service (pure helpers + discovery)."""
+
+import json
+import sys
+from pathlib import Path
+
+import pytest
+
+# Ensure the server package is importable when tests run from repository root
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.append(str(PROJECT_ROOT))
+
+from server.services.ci_monitor_service import (  # noqa: E402
+    FINISHED_PLAN_STATUSES,
+    CIMonitorService,
+    WatchTarget,
+    append_ci_subtask,
+    default_state,
+    failing_checks,
+    normalize_bucket,
+    parse_pr_url,
+    pending_checks,
+    run_to_check,
+    should_notify_green,
+    should_react,
+)
+
+
+# ---------------------------------------------------------------------------
+# run_to_check (gh run list -> internal check shape)
+# ---------------------------------------------------------------------------
+
+
+def test_run_to_check_mapping():
+    assert run_to_check({"name": "unit", "status": "completed", "conclusion": "success", "url": "u1"}) == {
+        "name": "unit",
+        "bucket": "pass",
+        "link": "u1",
+    }
+    assert run_to_check({"name": "unit", "status": "completed", "conclusion": "failure"})["bucket"] == "fail"
+    assert run_to_check({"name": "unit", "status": "completed", "conclusion": "timed_out"})["bucket"] == "fail"
+    assert run_to_check({"name": "unit", "status": "completed", "conclusion": "neutral"})["bucket"] == "pass"
+    assert run_to_check({"name": "unit", "status": "completed", "conclusion": "skipped"})["bucket"] == "skipped"
+    assert run_to_check({"name": "unit", "status": "in_progress", "conclusion": None})["bucket"] == "pending"
+    assert run_to_check({"name": "unit", "status": "queued", "conclusion": None})["bucket"] == "pending"
+    # completed without conclusion -> fail (safe default)
+    assert run_to_check({"name": "unit", "status": "completed", "conclusion": None})["bucket"] == "fail"
+    # name fallback to workflow
+    assert run_to_check({"workflow": "CI", "status": "completed", "conclusion": "success"})["name"] == "CI"
+
+
+def test_run_to_check_feeds_failing_helpers():
+    runs = [
+        {"name": "Kotlin unit tests", "status": "completed", "conclusion": "failure", "url": "https://github.com/o/r/actions/runs/1"},
+        {"name": "ffmpeg-audio", "status": "completed", "conclusion": "success", "url": "https://github.com/o/r/actions/runs/2"},
+        {"name": "lint", "status": "in_progress", "conclusion": None, "url": "https://github.com/o/r/actions/runs/3"},
+    ]
+    checks = [run_to_check(r) for r in runs]
+    assert [c["name"] for c in failing_checks(checks)] == ["Kotlin unit tests"]
+    assert [c["name"] for c in pending_checks(checks)] == ["lint"]
+
+
+# ---------------------------------------------------------------------------
+# parse_pr_url
+# ---------------------------------------------------------------------------
+
+
+def test_parse_pr_url_https():
+    assert parse_pr_url("https://github.com/owner/repo/pull/123") == ("owner/repo", 123)
+
+
+def test_parse_pr_url_git_ssh():
+    assert parse_pr_url("git@github.com:owner/repo.git") is None  # no /pull/ part
+    # A PR URL embedded with ssh-style host is unusual; https form is the norm.
+
+
+def test_parse_pr_url_invalid():
+    assert parse_pr_url("") is None
+    assert parse_pr_url("https://gitlab.com/owner/repo/pull/1") is None
+    assert parse_pr_url("https://github.com/owner/repo") is None
+
+
+# ---------------------------------------------------------------------------
+# normalize_bucket
+# ---------------------------------------------------------------------------
+
+
+def test_normalize_bucket_prefers_bucket_field():
+    assert normalize_bucket({"bucket": "fail", "state": "SUCCESS"}) == "fail"
+    assert normalize_bucket({"bucket": "pass"}) == "pass"
+    assert normalize_bucket({"bucket": "pending"}) == "pending"
+    assert normalize_bucket({"bucket": "skipped"}) == "skipped"
+
+
+def test_normalize_bucket_state_fallback():
+    assert normalize_bucket({"state": "SUCCESS"}) == "pass"
+    assert normalize_bucket({"state": "NEUTRAL"}) == "pass"
+    assert normalize_bucket({"state": "SKIPPED"}) == "skipped"
+    assert normalize_bucket({"state": "FAILURE"}) == "fail"
+    assert normalize_bucket({"state": "TIMED_OUT"}) == "fail"
+    assert normalize_bucket({"state": "CANCELLED"}) == "fail"
+    assert normalize_bucket({"state": "IN_PROGRESS"}) == "pending"
+    assert normalize_bucket({}) == "pending"
+
+
+def test_failing_and_pending_checks():
+    checks = [
+        {"name": "a", "bucket": "fail"},
+        {"name": "b", "bucket": "pass"},
+        {"name": "c", "state": "PENDING"},
+    ]
+    assert [c["name"] for c in failing_checks(checks)] == ["a"]
+    assert [c["name"] for c in pending_checks(checks)] == ["c"]
+
+
+# ---------------------------------------------------------------------------
+# should_react / should_notify_green
+# ---------------------------------------------------------------------------
+
+FAILING = [{"name": "unit-tests", "bucket": "fail"}]
+GREEN = [{"name": "unit-tests", "bucket": "pass"}]
+
+
+def test_should_react_on_fresh_failure():
+    state = default_state()
+    assert should_react(FAILING, state, "sha1", max_rounds=2) is True
+
+
+def test_should_not_react_twice_for_same_sha():
+    state = default_state()
+    state["reacted_shas"] = ["sha1"]
+    assert should_react(FAILING, state, "sha1", max_rounds=2) is False
+    assert should_react(FAILING, state, "sha2", max_rounds=2) is True
+
+
+def test_should_not_react_beyond_max_rounds():
+    state = default_state()
+    state["fix_rounds"] = 2
+    assert should_react(FAILING, state, "sha9", max_rounds=2) is False
+
+
+def test_should_not_react_on_green_or_missing_data():
+    state = default_state()
+    assert should_react(GREEN, state, "sha1", max_rounds=2) is False
+    assert should_react([], state, "sha1", max_rounds=2) is False
+    assert should_react(FAILING, state, None, max_rounds=2) is False
+
+
+def test_should_notify_green_only_after_failures():
+    state = default_state()
+    assert should_notify_green(GREEN, state, "sha1") is False
+
+    state["reacted_shas"] = ["sha1"]
+    assert should_notify_green(GREEN, state, "sha1") is True
+    # Announced already -> no repeat
+    state["last_green_sha"] = "sha1"
+    assert should_notify_green(GREEN, state, "sha1") is False
+    # Still pending checks -> not green yet
+    state["last_green_sha"] = None
+    assert should_notify_green(GREEN + [{"name": "x", "bucket": "pending"}], state, "sha1") is False
+
+
+# ---------------------------------------------------------------------------
+# append_ci_subtask
+# ---------------------------------------------------------------------------
+
+
+def test_append_ci_subtask_adds_pending_subtask_to_last_phase():
+    plan = {"phases": [{"id": "1", "name": "P1", "subtasks": [{"id": "1.1", "status": "completed"}]}]}
+    append_ci_subtask(plan, 1, ["unit-tests"])
+    subtasks = plan["phases"][-1]["subtasks"]
+    assert len(subtasks) == 2
+    ci = subtasks[-1]
+    assert ci["id"] == "ci-fix-1"
+    assert ci["status"] == "pending"
+    assert ci["depends_on"] == []
+    assert "unit-tests" in ci["title"]
+    assert "ci_feedback.md" in ci["description"]
+
+
+def test_append_ci_subtask_is_idempotent_per_round():
+    plan = {"phases": [{"id": "1", "subtasks": []}]}
+    append_ci_subtask(plan, 1, ["a"])
+    append_ci_subtask(plan, 1, ["a"])
+    assert len(plan["phases"][-1]["subtasks"]) == 1
+
+
+def test_append_ci_subtask_creates_phase_when_plan_empty():
+    plan = {"phases": []}
+    append_ci_subtask(plan, 2, [])
+    assert len(plan["phases"]) == 1
+    assert plan["phases"][0]["subtasks"][0]["id"] == "ci-fix-2"
+
+
+# ---------------------------------------------------------------------------
+# discovery
+# ---------------------------------------------------------------------------
+
+
+def _make_spec(project: Path, spec_id: str, metadata: dict, plan_status: str | None) -> None:
+    spec_dir = project / ".magestic-ai" / "specs" / spec_id
+    spec_dir.mkdir(parents=True)
+    (spec_dir / "requirements.json").write_text(json.dumps({"metadata": metadata}))
+    if plan_status is not None:
+        (spec_dir / "implementation_plan.json").write_text(json.dumps({"status": plan_status}))
+
+
+def test_discover_finds_finished_task_with_pr(monkeypatch, tmp_path):
+    project = tmp_path / "proj"
+    _make_spec(
+        project,
+        "005-x",
+        {"githubPrNumber": 6, "githubPrUrl": "https://github.com/o/r/pull/6"},
+        "human_review",
+    )
+    monkeypatch.setattr(
+        "server.routes.projects.load_projects",
+        lambda: {"pid1": {"path": str(project)}},
+    )
+    service = CIMonitorService()
+    targets = service._discover()
+    assert len(targets) == 1
+    t = targets[0]
+    assert t.task_id == "pid1:005-x"
+    assert t.pr_number == 6
+    assert t.repo == "o/r"
+    assert t.spec_dir == project / ".magestic-ai" / "specs" / "005-x"
+    assert t.worktree_dir == project / ".magestic-ai" / "worktrees" / "tasks" / "005-x"
+
+
+def test_discover_ignores_running_task_and_missing_pr(monkeypatch, tmp_path):
+    project = tmp_path / "proj"
+    # Running task (status not finished) -> ignored
+    _make_spec(project, "run", {"githubPrNumber": 1, "githubPrUrl": "https://github.com/o/r/pull/1"}, "in_progress")
+    # Finished but no PR -> ignored
+    _make_spec(project, "nopr", {}, "human_review")
+    # Finished with PR -> watched
+    _make_spec(project, "done", {"githubPrNumber": 2, "githubPrUrl": "https://github.com/o/r/pull/2"}, "completed")
+    monkeypatch.setattr(
+        "server.routes.projects.load_projects",
+        lambda: {"pid": {"path": str(project)}},
+    )
+    service = CIMonitorService()
+    targets = service._discover()
+    assert [t.spec_id for t in targets] == ["done"]
+
+
+def test_discover_all_finished_statuses_counted(monkeypatch, tmp_path):
+    project = tmp_path / "proj"
+    for i, status in enumerate(sorted(FINISHED_PLAN_STATUSES), start=1):
+        _make_spec(
+            project,
+            f"s{i}",
+            {"githubPrNumber": i, "githubPrUrl": f"https://github.com/o/r/pull/{i}"},
+            status,
+        )
+    monkeypatch.setattr("server.routes.projects.load_projects", lambda: {"pid": {"path": str(project)}})
+    service = CIMonitorService()
+    assert len(service._discover()) == len(FINISHED_PLAN_STATUSES)
+
+
+def test_build_target_requires_matching_pr_url(monkeypatch, tmp_path):
+    project = tmp_path / "proj"
+    spec_dir = project / ".magestic-ai" / "specs" / "bad"
+    spec_dir.mkdir(parents=True)
+    (spec_dir / "requirements.json").write_text(
+        json.dumps({"metadata": {"githubPrNumber": 6, "githubPrUrl": "not-a-url"}})
+    )
+    (spec_dir / "implementation_plan.json").write_text(json.dumps({"status": "human_review"}))
+    service = CIMonitorService()
+    assert service._build_target("pid", spec_dir) is None
+
+
+# ---------------------------------------------------------------------------
+# state + feedback file
+# ---------------------------------------------------------------------------
+
+
+def test_state_roundtrip(tmp_path):
+    service = CIMonitorService()
+    state = service._load_state(tmp_path)
+    assert state == default_state()
+    state["fix_rounds"] = 1
+    service._save_state(tmp_path, state)
+    loaded = service._load_state(tmp_path)
+    assert loaded["fix_rounds"] == 1
+
+
+def test_build_feedback_md_contains_key_facts():
+    target = WatchTarget(
+        task_id="pid:spec",
+        project_id="pid",
+        project_path=Path("/p"),
+        spec_id="spec",
+        pr_number=6,
+        repo="o/r",
+    )
+    failed = [{"name": "unit-tests", "link": "https://github.com/o/r/actions/runs/123"}]
+    md = CIMonitorService._build_feedback_md(target, "abc123", failed, "BUILD FAILED\nerror: boom")
+    assert "https://github.com/o/r/pull/6" in md
+    assert "abc123" in md
+    assert "unit-tests" in md
+    assert "BUILD FAILED" in md
+    assert "Do NOT push" in md

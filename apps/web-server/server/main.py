@@ -84,10 +84,19 @@ async def lifespan(app: FastAPI):
     init_skills_service()
     logger.info("SkillsService initialized")
 
+    # Start the CI feedback monitor (watches GitHub Actions on shipped tasks,
+    # reopens tasks automatically when CI goes red). Disable with
+    # CI_MONITOR_ENABLED=false.
+    from .services.ci_monitor_service import get_ci_monitor_service
+
+    ci_monitor = get_ci_monitor_service()
+    ci_monitor.start()
+
     yield
 
     # Shutdown
     logger.info("Shutting down Magestic AI Web Server...")
+    await ci_monitor.stop()
 
 
 def create_app() -> FastAPI:
