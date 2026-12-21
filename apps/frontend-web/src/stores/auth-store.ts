@@ -28,8 +28,11 @@ export const useAuthStore = create<AuthState>()(
         set({ isLoading: true, error: null });
 
         try {
-          // Validate token by making a test request
-          const response = await fetch('/api/health', {
+          // Validate token against a protected endpoint. /api/health is
+          // public and answers 200 for ANY string, which let wrong tokens
+          // through the login screen; /api/settings (same as checkAuth)
+          // rejects them with 401 immediately.
+          const response = await fetch('/api/settings', {
             headers: {
               Authorization: `Bearer ${token}`,
             },
