@@ -37,7 +37,6 @@ from server.pty.backends import (
 from server.pty.session import PTYSession
 from server.pty.shells import get_default_shell
 
-
 # ---------------------------------------------------------------------------
 # Shell detection
 # ---------------------------------------------------------------------------
