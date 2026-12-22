@@ -102,11 +102,10 @@ class TestPRReviewResult:
 
     def test_save_and_load(self, temp_github_dir, sample_review_result):
         """Test saving and loading review result."""
-        # Save
+        # Save (asyncio.run — get_event_loop() is unreliable on 3.12+ when a
+        # previous async test reset the thread's current event loop)
         import asyncio
-        asyncio.get_event_loop().run_until_complete(
-            sample_review_result.save(temp_github_dir)
-        )
+        asyncio.run(sample_review_result.save(temp_github_dir))
 
         # Verify file exists
         review_file = temp_github_dir / "pr" / f"review_{sample_review_result.pr_number}.json"
@@ -292,10 +291,8 @@ class TestOrchestratorSkipLogic:
         """Test that skipping 'Already reviewed' returns existing review."""
         import asyncio
 
-        # Save existing review
-        asyncio.get_event_loop().run_until_complete(
-            sample_review_result.save(temp_github_dir)
-        )
+        # Save existing review (asyncio.run — see test_save_and_load)
+        asyncio.run(sample_review_result.save(temp_github_dir))
 
         # Simulate the orchestrator logic for "Already reviewed" skip
         skip_reason = "Already reviewed commit abc123"
@@ -426,10 +423,8 @@ class TestPostedFindingsTracking:
         sample_review_result.posted_finding_ids = ["finding-001"]
         sample_review_result.posted_at = "2025-01-01T10:00:00"
 
-        # Save
-        asyncio.get_event_loop().run_until_complete(
-            sample_review_result.save(temp_github_dir)
-        )
+        # Save (asyncio.run — see test_save_and_load)
+        asyncio.run(sample_review_result.save(temp_github_dir))
 
         # Load and verify
         loaded = PRReviewResult.load(temp_github_dir, sample_review_result.pr_number)

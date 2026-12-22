@@ -251,6 +251,10 @@ _TOOL_GET_BUILD_PROGRESS = {
         "parameters": {
             "type": "object",
             "properties": {},
+            # Explicit empty list keeps every schema uniform (some
+            # OpenAI-compatible servers/validators expect the "required" key
+            # even when the tool takes no arguments).
+            "required": [],
         },
     },
 }
