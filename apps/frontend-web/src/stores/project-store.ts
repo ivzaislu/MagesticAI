@@ -334,6 +334,19 @@ export async function loadProjects(): Promise<void> {
           store.selectProject(result.data[0].id);
         }
       }
+
+      // Ensure the selected project has an open tab so the top ProjectTabBar
+      // (project switcher, add project, LLM endpoint badges, settings) is
+      // rendered. Projects created outside the UI (e.g. via REST API) never
+      // opened a tab, leaving the app with no way to switch projects or reach
+      // settings — the tab bar only renders when openProjectIds is non-empty.
+      const finalState = useProjectStore.getState();
+      if (
+        finalState.selectedProjectId &&
+        !finalState.openProjectIds.includes(finalState.selectedProjectId)
+      ) {
+        finalState.openProjectTab(finalState.selectedProjectId);
+      }
     } else {
       store.setError(result.error || 'Failed to load projects');
     }
