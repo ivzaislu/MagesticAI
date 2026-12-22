@@ -460,19 +460,16 @@ async def run_agent_session(
                         result_content = getattr(block, "content", "")
                         is_error = getattr(block, "is_error", False)
 
-                        # Check if command was blocked by security hook.
-                        # Match only the actual block markers the security
-                        # layer emits - a plain "blocked" substring check
-                        # false-positives on tool output that merely mentions
-                        # the word (e.g. git log showing a commit message).
-                        _res_text = str(result_content)
-                        _res_lower = _res_text.lower()
-                        _is_blocked = (
-                            _res_text.lstrip().startswith("Security:")
-                            or "not in the allowed commands" in _res_lower
-                            or "blocked by security" in _res_lower
-                            or "malformed tool call" in _res_lower
-                            or "could not parse command for security" in _res_lower
+                        # Check if the tool result is a security block.
+                        # The executor (tools/executor.py) prefixes every
+                        # blocked result with "Security: " (or "Security
+                        # validation error:"), so match on that prefix only.
+                        # A plain "blocked" substring check false-positives
+                        # on tool output that merely mentions the word (git
+                        # log commit messages, build-progress.txt notes like
+                        # "blocked by security policy").
+                        _is_blocked = str(result_content).lstrip().startswith(
+                            "Security:"
                         )
                         if _is_blocked:
                             debug_error(
