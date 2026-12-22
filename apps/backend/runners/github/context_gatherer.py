@@ -410,7 +410,7 @@ class PRContextGatherer:
                     flush=True,
                 )
                 return False
-        except asyncio.TimeoutError:
+        except TimeoutError:
             print("[Context] Timeout fetching PR refs", flush=True)
             return False
         except Exception as e:
@@ -514,7 +514,7 @@ class PRContextGatherer:
                 return ""
 
             return stdout.decode("utf-8")
-        except asyncio.TimeoutError:
+        except TimeoutError:
             print(f"[Context] Timeout reading {path} from {ref}", flush=True)
             return ""
         except Exception as e:
@@ -570,7 +570,7 @@ class PRContextGatherer:
                 return ""
 
             return stdout.decode("utf-8")
-        except asyncio.TimeoutError:
+        except TimeoutError:
             print(f"[Context] Timeout getting patch for {path}", flush=True)
             return ""
         except Exception as e:

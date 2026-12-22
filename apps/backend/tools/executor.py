@@ -30,7 +30,7 @@ import json
 import logging
 import re as re_module
 import shutil
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from html.parser import HTMLParser
 from pathlib import Path
 from typing import Any
@@ -374,7 +374,7 @@ class ToolExecutor:
             stdout, stderr = await asyncio.wait_for(
                 proc.communicate(), timeout=float(timeout)
             )
-        except asyncio.TimeoutError:
+        except TimeoutError:
             return ToolResultBlock(
                 content=f"Command timed out after {timeout}s: {command}",
                 is_error=True,
@@ -479,7 +479,7 @@ class ToolExecutor:
             stdout, stderr = await asyncio.wait_for(
                 proc.communicate(), timeout=30.0
             )
-        except asyncio.TimeoutError:
+        except TimeoutError:
             return ToolResultBlock(
                 content=f"Grep timed out searching for: {pattern}",
                 is_error=True,
@@ -617,14 +617,14 @@ class ToolExecutor:
                         subtask["status"] = status
                         if notes:
                             subtask["notes"] = str(notes)
-                        subtask["updated_at"] = datetime.now(timezone.utc).isoformat()
+                        subtask["updated_at"] = datetime.now(UTC).isoformat()
                         found = True
                         break
                 if found:
                     break
             if not found:
                 return f"Error: Subtask '{subtask_id}' not found in implementation plan"
-            plan["last_updated"] = datetime.now(timezone.utc).isoformat()
+            plan["last_updated"] = datetime.now(UTC).isoformat()
             plan_file.write_text(json.dumps(plan, indent=2), encoding="utf-8")
             return None
 
@@ -732,7 +732,7 @@ class ToolExecutor:
             memory_dir = self._spec_dir / "memory"  # type: ignore[operator]
             memory_dir.mkdir(parents=True, exist_ok=True)
             gotchas_file = memory_dir / "gotchas.md"
-            timestamp = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M")
+            timestamp = datetime.now(UTC).strftime("%Y-%m-%d %H:%M")
             entry = f"\n## [{timestamp}]\n{gotcha}"
             if context:
                 entry += f"\n\n_Context: {context}_"
@@ -773,7 +773,7 @@ class ToolExecutor:
                 codebase_map = json.loads(map_file.read_text(encoding="utf-8"))
             else:
                 codebase_map = {"discovered_files": {}, "last_updated": None}
-            now = datetime.now(timezone.utc).isoformat()
+            now = datetime.now(UTC).isoformat()
             codebase_map.setdefault("discovered_files", {})[file_path] = {
                 "description": description,
                 "category": category,

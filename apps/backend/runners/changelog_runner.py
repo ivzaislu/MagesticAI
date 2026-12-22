@@ -469,8 +469,8 @@ def generate_changelog(
     emit_phase(4, "GENERATING")
 
     try:
-        import json
         import asyncio
+        import json
 
         # Resolve the model from web-server settings (~/.openmagic-ai/settings.json).
         # Preferred: the unified defaultModel string ("openai:...", "ollama:...",
@@ -501,7 +501,7 @@ def generate_changelog(
         # openai-compatible the endpoint (base_url + api_key) is resolved from
         # saved llm_endpoints (Settings UI) or OPENAI_COMPATIBLE_* env vars —
         # no "OPENAI_API_KEY must be in env" requirement any more.
-        from phase_config import infer_provider_from_model, get_provider_extra_kwargs
+        from phase_config import get_provider_extra_kwargs, infer_provider_from_model
         from providers.factory import get_qa_llm_provider
 
         provider_name = infer_provider_from_model(model)
