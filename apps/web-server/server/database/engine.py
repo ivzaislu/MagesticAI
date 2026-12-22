@@ -7,7 +7,6 @@ concurrent read/write support across multiple connections.
 
 import logging
 from collections.abc import AsyncGenerator
-from pathlib import Path
 
 from sqlalchemy import event, text
 from sqlalchemy.ext.asyncio import (
@@ -16,8 +15,8 @@ from sqlalchemy.ext.asyncio import (
     create_async_engine,
 )
 
-from .models import Base
 from ..paths import get_data_dir
+from .models import Base
 
 logger = logging.getLogger(__name__)
 
@@ -67,7 +66,9 @@ async def init_db() -> None:
 
     Ensures the data directory exists and creates all tables defined
     in the ORM models. Safe to call multiple times -- existing tables
-    are not recreated.
+    are not recreated.  ``create_all`` never adds columns to existing
+    tables, so a lightweight idempotent column migration runs for
+    ``llm_endpoints`` right after (see :func:`_ensure_llm_endpoint_columns`).
     """
     # Ensure directory exists
     DATABASE_DIR.mkdir(parents=True, exist_ok=True)
@@ -76,6 +77,7 @@ async def init_db() -> None:
 
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
+        await conn.run_sync(_ensure_llm_endpoint_columns)
 
     # Verify WAL mode is active
     async with engine.connect() as conn:
@@ -126,3 +128,33 @@ async def get_db() -> AsyncGenerator[AsyncSession, None]:
             yield session
         finally:
             await session.close()
+
+
+# Columns added to llm_endpoints after the initial release. The project has
+# no Alembic; ``Base.metadata.create_all`` does not ALTER existing tables, so
+# these are added idempotently via PRAGMA table_info + ALTER TABLE (SQLite).
+_LLM_ENDPOINT_ADDED_COLUMNS: tuple[tuple[str, str], ...] = (
+    ("auto_discovered", "BOOLEAN NOT NULL DEFAULT 0"),
+    ("models_json", "TEXT"),
+    ("last_seen_at", "DATETIME"),
+)
+
+
+def _ensure_llm_endpoint_columns(conn) -> None:
+    """Idempotently add missing llm_endpoints columns.
+
+    Takes a SQLAlchemy sync ``Connection`` (the facade handed to
+    ``run_sync`` inside ``init_db``).  Runs inside the surrounding
+    transaction — the caller commits the DDL.
+    """
+    rows = conn.exec_driver_sql("PRAGMA table_info(llm_endpoints)").fetchall()
+    if not rows:
+        # Table does not exist yet — create_all creates it with the full
+        # schema, nothing to migrate.
+        return
+
+    existing = {row[1] for row in rows}  # PRAGMA: cid, name, type, ...
+    for name, ddl in _LLM_ENDPOINT_ADDED_COLUMNS:
+        if name not in existing:
+            conn.exec_driver_sql(f"ALTER TABLE llm_endpoints ADD COLUMN {name} {ddl}")
+            logger.info("Added missing column llm_endpoints.%s", name)
