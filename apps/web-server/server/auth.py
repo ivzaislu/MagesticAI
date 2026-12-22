@@ -23,6 +23,18 @@ logger = logging.getLogger(__name__)
 # Bearer token security scheme for OpenAPI docs
 bearer_scheme = HTTPBearer(auto_error=False)
 
+# Loopback client addresses accepted by the TRUST_LOCALHOST option.
+LOOPBACK_ADDRESSES = {"127.0.0.1", "::1", "localhost"}
+
+
+def _is_trusted_localhost(settings, client_host: str | None) -> bool:
+    """True when TRUST_LOCALHOST is on and the direct peer is loopback.
+
+    ``client_host`` must come from the connection itself (ASGI ``scope``),
+    never from a header, so it cannot be spoofed by the client.
+    """
+    return bool(settings.TRUST_LOCALHOST) and client_host in LOOPBACK_ADDRESSES
+
 
 def _try_decode_jwt(token: str) -> dict | None:
     """Attempt to decode a JWT access token.
@@ -92,6 +104,16 @@ class TokenAuthMiddleware(BaseHTTPMiddleware):
                 "id": "default",
                 "email": "default@localhost",
                 "role": "admin",
+            }
+            return await call_next(request)
+
+        # Skip auth for direct loopback connections when TRUST_LOCALHOST is on
+        # (local single-user installs; the Windows installer sets this).
+        if _is_trusted_localhost(settings, request.client.host if request.client else None):
+            request.state.user = {
+                "id": "default",
+                "email": None,
+                "role": "user",
             }
             return await call_next(request)
 
@@ -200,6 +222,11 @@ async def verify_websocket_token(websocket: WebSocket) -> bool:
     if settings.DISABLE_AUTH:
         return True
 
+    # Local single-user installs: loopback peers need no token.
+    client_host = websocket.client.host if websocket.client else None
+    if _is_trusted_localhost(settings, client_host):
+        return True
+
     # Try query parameter first
     token = websocket.query_params.get("token")
 
@@ -240,6 +267,11 @@ async def authenticate_websocket(websocket: WebSocket) -> dict | None:
     settings = get_settings()
 
     if settings.DISABLE_AUTH:
+        return None
+
+    # Local single-user installs: loopback peers need no token.
+    client_host = websocket.client.host if websocket.client else None
+    if _is_trusted_localhost(settings, client_host):
         return None
 
     # Try query parameter first

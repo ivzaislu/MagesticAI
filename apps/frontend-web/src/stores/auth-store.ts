@@ -67,19 +67,20 @@ export const useAuthStore = create<AuthState>()(
       checkAuth: async () => {
         const token = getAuthToken();
 
-        // No token stored — not authenticated, don't even call the backend
-        if (!token) {
-          set({ isAuthenticated: false, isLoading: false });
-          return false;
-        }
-
         set({ isLoading: true });
 
         try {
-          // Validate token against a protected endpoint (not /api/health which is public)
-          const response = await fetch('/api/settings', {
-            headers: { Authorization: `Bearer ${token}` },
-          });
+          // Probe a protected endpoint. When no token is stored, call
+          // without Authorization: the backend may run in "no-auth" mode
+          // (DISABLE_AUTH) or trust loopback connections
+          // (TRUST_LOCALHOST, e.g. local Windows installs) — in that case
+          // the request succeeds and the login screen is skipped entirely.
+          const response = await fetch(
+            '/api/settings',
+            token
+              ? { headers: { Authorization: `Bearer ${token}` } }
+              : undefined
+          );
 
           if (response.ok) {
             set({ isAuthenticated: true, isLoading: false });

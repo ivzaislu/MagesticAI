@@ -37,6 +37,12 @@ class Settings(BaseSettings):
     # Authentication
     API_TOKEN: str = ""  # Will generate default if not set
     DISABLE_AUTH: bool = False  # Set to True to disable auth (dev only)
+    # Skip token auth for requests whose direct peer is the loopback
+    # interface (127.0.0.1 / ::1). Intended for local single-user installs
+    # (e.g. the Windows installer) where the server binds to loopback only.
+    # Do NOT enable together with APP_HOST=0.0.0.0 — remote clients proxied
+    # through a local reverse proxy would also appear as loopback peers.
+    TRUST_LOCALHOST: bool = False
 
     # JWT Configuration
     JWT_SECRET: str = ""  # Auto-generated if not set

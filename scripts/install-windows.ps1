@@ -244,6 +244,10 @@ APP_HOST=127.0.0.1
 APP_PORT=$Port
 APP_DEBUG=false
 
+# Local single-user install: no API token prompt for browser on this machine.
+# The server still requires a token from non-loopback clients.
+APP_TRUST_LOCALHOST=true
+
 # Authentication: token is read from ~/.openmagic-ai/.token automatically.
 # To pin a custom token instead, uncomment and set:
 # APP_API_TOKEN=
@@ -413,12 +417,15 @@ if ($r.Code -eq 200 -and $r.ContentType -match 'text/html') {
     $smokeFailures++
 }
 
-# 2) GET /api/projects without token -> 401
+# 2) GET /api/projects without token -> 401 (auth enforced) or 200
+#    (APP_TRUST_LOCALHOST=true: loopback clients are trusted, no token needed)
 $r = Invoke-HttpProbe "$BaseUrl/api/projects"
 if ($r.Code -eq 401) {
     Write-Ok "GET /api/projects -> 401 without token (auth works)"
+} elseif ($r.Code -eq 200) {
+    Write-Ok "GET /api/projects -> 200 without token (TRUST_LOCALHOST: loopback trusted)"
 } else {
-    Write-Warn "GET /api/projects -> $($r.Code) (expected 401)"
+    Write-Warn "GET /api/projects -> $($r.Code) (expected 401 or 200)"
     $smokeFailures++
 }
 

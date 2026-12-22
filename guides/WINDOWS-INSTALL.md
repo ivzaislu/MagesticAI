@@ -68,7 +68,11 @@ and the Scheduled Task is re-registered in place.
 3. Generates an API token at `%USERPROFILE%\.openmagic-ai\.token` (kept if it
    already exists).
 4. Creates `apps\web-server\.env` (`APP_HOST=127.0.0.1`, `APP_PORT=3101`,
-   `APP_DEBUG=false`) unless one already exists.
+   `APP_DEBUG=false`, `APP_TRUST_LOCALHOST=true`) unless one already exists.
+   With `APP_TRUST_LOCALHOST=true` the web UI opened on this machine skips the
+   API-token prompt entirely (loopback clients are trusted); remote clients on
+   the network still need the token. If you have an older `.env`, add
+   `APP_TRUST_LOCALHOST=true` manually.
 5. Builds the frontend: `npm ci` at the repo root (npm-workspaces lockfile)
    and `npm run build` in `apps\frontend-web`. Vite writes the production
    bundle directly into `apps\web-server\static\` (`base: '/'`, matching the
