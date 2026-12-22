@@ -61,7 +61,7 @@ APP_CORS_ORIGINS=["http://localhost:3100"]
 # APP_PROJECTS_DATA_DIR=/path/to/data
 
 # Terminal
-APP_DEFAULT_SHELL=/bin/bash
+# APP_DEFAULT_SHELL=  # Defaults are platform-aware: pwsh/powershell/cmd on Windows, $SHELL on POSIX
 APP_MAX_TERMINALS=20
 
 # Task execution

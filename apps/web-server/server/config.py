@@ -12,6 +12,7 @@ from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from .paths import get_data_dir, get_data_file
+from .pty.shells import get_default_shell
 
 # Export apps/web-server/.env into os.environ so os.environ-based readers
 # (services, and backend subprocesses launched from here) see the same
@@ -72,7 +73,7 @@ class Settings(BaseSettings):
         return v
 
     # Terminal
-    DEFAULT_SHELL: str = "/bin/bash"
+    DEFAULT_SHELL: str = ""  # Platform-aware default; filled in __init__ via get_default_shell()
     MAX_TERMINALS: int = 20
 
     # Task execution
@@ -116,6 +117,12 @@ class Settings(BaseSettings):
             self.BACKEND_PATH = str(
                 Path(__file__).parent.parent.parent / "backend"
             )
+
+        # Platform-aware default shell for new terminals (pwsh →
+        # powershell → cmd on Windows; $SHELL → /bin/sh → /bin/bash on
+        # POSIX). APP_DEFAULT_SHELL in the environment still overrides.
+        if not self.DEFAULT_SHELL:
+            self.DEFAULT_SHELL = get_default_shell()
 
         if not self.PROJECTS_DATA_DIR:
             self.PROJECTS_DATA_DIR = str(get_data_dir())

@@ -33,6 +33,7 @@ MemoryEmbeddingProviderType = Literal[
 ]
 
 from ..config import get_settings
+from ..pty.shells import get_default_shell
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -120,7 +121,11 @@ class AppSettings(BaseModel):
         description="Automatically run QA after implementation",
     )
     # Terminal - using camelCase with snake_case aliases
-    defaultShell: str = Field("/bin/bash", alias="default_shell", description="Default shell for terminals")
+    defaultShell: str = Field(
+        default_factory=get_default_shell,
+        alias="default_shell",
+        description="Default shell for terminals",
+    )
     terminalFontSize: int = Field(14, alias="terminal_font_size", description="Terminal font size")
     autoNameTerminals: bool = Field(True, description="Auto-generate terminal names")
 
