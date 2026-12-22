@@ -1,8 +1,8 @@
 """
-Magestic AI CLI - Main Entry Point
+OpenMagic AI CLI - Main Entry Point
 ===================================
 
-Command-line interface for the Magestic AI autonomous coding framework.
+Command-line interface for the OpenMagic AI autonomous coding framework.
 """
 
 import argparse
@@ -48,38 +48,39 @@ from .workspace_commands import (
 def parse_args() -> argparse.Namespace:
     """Parse command line arguments."""
     parser = argparse.ArgumentParser(
-        description="Magestic AI Framework - Autonomous multi-session coding agent",
+        description="OpenMagic AI Framework - Autonomous multi-session coding agent",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Examples:
   # List all specs
-  python magestic-ai/run.py --list
+  python openmagic-ai/run.py --list
 
   # Run a specific spec (by number or full name)
-  python magestic-ai/run.py --spec 001
-  python magestic-ai/run.py --spec 001-initial-app
+  python openmagic-ai/run.py --spec 001
+  python openmagic-ai/run.py --spec 001-initial-app
 
   # Workspace management (after build completes)
-  python magestic-ai/run.py --spec 001 --merge     # Add build to your project
-  python magestic-ai/run.py --spec 001 --review    # See what was built
-  python magestic-ai/run.py --spec 001 --discard   # Delete build (with confirmation)
+  python openmagic-ai/run.py --spec 001 --merge     # Add build to your project
+  python openmagic-ai/run.py --spec 001 --review    # See what was built
+  python openmagic-ai/run.py --spec 001 --discard   # Delete build (with confirmation)
 
   # Advanced options
-  python magestic-ai/run.py --spec 001 --direct       # Skip workspace isolation
-  python magestic-ai/run.py --spec 001 --isolated     # Force workspace isolation
+  python openmagic-ai/run.py --spec 001 --direct       # Skip workspace isolation
+  python openmagic-ai/run.py --spec 001 --isolated     # Force workspace isolation
 
   # Status checks
-  python magestic-ai/run.py --spec 001 --review-status  # Check human review status
-  python magestic-ai/run.py --spec 001 --qa-status      # Check QA validation status
+  python openmagic-ai/run.py --spec 001 --review-status  # Check human review status
+  python openmagic-ai/run.py --spec 001 --qa-status      # Check QA validation status
 
 Prerequisites:
-  1. Create a spec first: claude /spec
-  2. Run 'claude setup-token' and set CLAUDE_CODE_OAUTH_TOKEN
+  1. Create a spec first: python spec_runner.py --task "..." (or via the web UI)
 
-Environment Variables:
-  CLAUDE_CODE_OAUTH_TOKEN  Your Claude Code OAuth token (required)
-                           Get it by running: claude setup-token
-  AUTO_BUILD_MODEL         Override default model (optional)
+Environment Variables (OpenAI-first — no Anthropic account needed):
+  OPENAI_COMPATIBLE_BASE_URL  OpenAI-compatible server base URL
+  OPENAI_COMPATIBLE_API_KEY   API key for the OpenAI-compatible server
+  DEFAULT_MODEL_ID            Default model (e.g. openai:gpt-4o-mini)
+  AUTO_BUILD_MODEL            Override default model (optional)
+  CLAUDE_CODE_OAUTH_TOKEN     Only for Claude models (optional claude-agent-sdk)
         """,
     )
 
@@ -314,8 +315,8 @@ def main() -> None:
         print_banner()
         print("\nError: --spec is required")
         print("\nUsage:")
-        print("  python magestic-ai/run.py --list           # See all specs")
-        print("  python magestic-ai/run.py --spec 001       # Run a spec")
+        print("  python openmagic-ai/run.py --list           # See all specs")
+        print("  python openmagic-ai/run.py --spec 001       # Run a spec")
         print("\nCreate a new spec with:")
         print("  claude /spec")
         sys.exit(1)

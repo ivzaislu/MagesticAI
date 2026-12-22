@@ -1,4 +1,4 @@
-# Contributing to MagesticAI
+# Contributing to OpenMagic AI
 
 Thanks for your interest! This guide covers everything you need to send a PR.
 
@@ -24,11 +24,11 @@ Prereqs: **Python 3.12+**, **Node.js 24+**, **git**, **uv** (`pip install uv`).
 
 ```bash
 git clone https://github.com/dataseeek/MagesticAI.git
-cd MagesticAI
+cd OpenMagic AI
 npm run install:all                  # backend + web-server + frontend deps
-cp apps/backend/.env.example apps/backend/.env       # add provider keys
+cp apps/backend/.env.example apps/backend/.env       # add OPENAI_COMPATIBLE_API_KEY (OpenAI-first)
 cp apps/web-server/.env.example apps/web-server/.env # optional overrides
-claude setup-token                                    # OAuth token for Claude SDK
+claude setup-token                                    # OPTIONAL: only for the Claude SDK path
 ```
 
 Run the stack:

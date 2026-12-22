@@ -1,10 +1,10 @@
-# MagesticAI - Documentation
+# OpenMagic AI - Documentation
 
-Welcome to the **MagesticAI** documentation! This guides section provides comprehensive documentation for users, developers, and contributors working with our web-based AI task management platform.
+Welcome to the **OpenMagic AI** documentation! This guides section provides comprehensive documentation for users, developers, and contributors working with our web-based AI task management platform.
 
-## What is MagesticAI?
+## What is OpenMagic AI?
 
-MagesticAI is a **browser-based platform** for managing AI-powered coding tasks through coordinated autonomous agents. It provides a modern web interface for:
+OpenMagic AI is a **browser-based platform** for managing AI-powered coding tasks through coordinated autonomous agents. It provides a modern web interface for:
 
 - **Task Creation & Management** - Create and track coding tasks through an intuitive Kanban board
 - **AI Agent Orchestration** - Coordinate Planner, Coder, and QA agents to implement features
@@ -58,7 +58,7 @@ Access the application from any modern browser - no desktop installation require
 
 ## Application Views at a Glance
 
-MagesticAI provides multiple specialized views accessible from the sidebar:
+OpenMagic AI provides multiple specialized views accessible from the sidebar:
 
 | View | Purpose |
 |------|---------|
@@ -86,16 +86,16 @@ MagesticAI provides multiple specialized views accessible from the sidebar:
 
 ## Prerequisites Summary
 
-Before using MagesticAI, ensure you have:
+Before using OpenMagic AI, ensure you have:
 
 - **Node.js 24+** with npm 10+
 - **Python 3.12+**
 - **Git** (for repository operations)
-- **Claude Code OAuth Token** (run `claude setup-token` to obtain)
+- **An OpenAI-compatible LLM API key** (OpenAI, or local/self-hosted endpoints like Ollama, LM Studio, vLLM). *(Optional: Claude Code OAuth Token — run `claude setup-token` to obtain, only needed for the optional Claude path.)*
 - **A modern web browser** (Chrome, Firefox, Safari, or Edge)
 
 For detailed installation instructions, see [Getting Started](GETTING-STARTED.md).
 
 ---
 
-**MagesticAI** - Orchestrate AI coding agents from your browser.
+**OpenMagic AI** - Orchestrate AI coding agents from your browser.

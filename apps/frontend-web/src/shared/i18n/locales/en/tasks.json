@@ -167,6 +167,26 @@
     "createdSuccessfully": "created successfully",
     "failed": "Failed to create PR"
   },
+  "ship": {
+    "button": "Ship",
+    "confirmTitle": "Ship this task?",
+    "confirmDescription": "This creates the pull request, posts a summary comment on the linked GitHub issue and closes the issue. The PR stays open — you merge it manually on GitHub.",
+    "confirmAction": "Ship",
+    "cancel": "Cancel",
+    "shipping": "Shipping...",
+    "success": "Task shipped",
+    "failed": "Ship failed"
+  },
+  "publish": {
+    "button": "Publish to GitHub",
+    "confirmTitle": "Publish this task to GitHub?",
+    "confirmDescription": "Creates a separate branch from the current project state, pushes it and opens a pull request. You can merge it into the base branch on GitHub whenever you're ready.",
+    "confirmAction": "Publish",
+    "cancel": "Cancel",
+    "publishing": "Publishing...",
+    "success": "Published to GitHub",
+    "failed": "Publish failed"
+  },
   "notifications": {
     "profileSwitch": {
       "title": "Switched Claude profile",

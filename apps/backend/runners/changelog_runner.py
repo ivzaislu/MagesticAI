@@ -44,7 +44,7 @@ def load_task_specs(project_path: Path, task_ids: list[str]) -> list[dict[str, A
         List of task data dictionaries
     """
     tasks = []
-    specs_dir = project_path / ".magestic-ai" / "specs"
+    specs_dir = project_path / ".openmagic-ai" / "specs"
 
     if not specs_dir.exists():
         logger.warning(f"Specs directory not found: {specs_dir}")
@@ -465,105 +465,92 @@ def generate_changelog(
         custom_instructions=custom_instructions
     )
 
-    # Generate with LLM (based on settings)
+    # Generate with LLM via the unified provider factory (OpenAI-first).
     emit_phase(4, "GENERATING")
 
     try:
         import json
-        import os
+        import asyncio
 
-        # Load LLM provider settings from web server config
-        settings_file = Path.home() / ".magestic-ai" / "settings.json"
-        llm_provider = "ollama"  # default
-        llm_config = {}
-
+        # Resolve the model from web-server settings (~/.openmagic-ai/settings.json).
+        # Preferred: the unified defaultModel string ("openai:...", "ollama:...",
+        # "claude-...") which the factory routes and configures automatically.
+        # Legacy fallback: llmProvider + per-provider model keys.
+        settings_file = Path.home() / ".openmagic-ai" / "settings.json"
+        settings: dict = {}
         if settings_file.exists():
             with open(settings_file) as f:
                 settings = json.load(f)
-                llm_provider = settings.get("llmProvider", "ollama")
-                llm_config = {
-                    "ollama_base_url": settings.get("llmOllamaBaseUrl", "http://localhost:11434"),
-                    "ollama_model": settings.get("llmOllamaModel", "qwen3-30b-local:latest"),
-                    "anthropic_model": settings.get("llmAnthropicModel", "claude-sonnet-4-5-20250929"),
-                    "openai_model": settings.get("llmOpenaiModel", "gpt-4o"),
-                    "openai_base_url": settings.get("llmOpenaiBaseUrl")
-                }
 
-        logger.info(f"Using LLM provider: {llm_provider}")
-
-        if llm_provider == "ollama":
-            from openai import OpenAI
-
-            client = OpenAI(
-                base_url=f"{llm_config['ollama_base_url']}/v1",
-                api_key="ollama"
-            )
-
-            response = client.chat.completions.create(
-                model=llm_config['ollama_model'],
-                messages=[{"role": "user", "content": prompt}],
-                max_tokens=4096,
-                temperature=0.7
-            )
-
-            logger.info(f"API response received. Model: {response.model}, Finish reason: {response.choices[0].finish_reason}")
-            changelog_content = response.choices[0].message.content.strip()
-
-        elif llm_provider == "anthropic":
-            from anthropic import Anthropic
-
-            api_key = os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("CLAUDE_CODE_OAUTH_TOKEN")
-            if not api_key:
-                raise RuntimeError("Anthropic API key not found. Please set it in Settings → Integrations.")
-
-            client = Anthropic(api_key=api_key)
-
-            response = client.messages.create(
-                model=llm_config['anthropic_model'],
-                max_tokens=4096,
-                messages=[{"role": "user", "content": prompt}]
-            )
-
-            logger.info(f"API response received. Model: {response.model}, Stop reason: {response.stop_reason}")
-            changelog_content = response.content[0].text.strip()
-
-        elif llm_provider == "openai":
-            from openai import OpenAI
-
-            api_key = os.environ.get("OPENAI_API_KEY")
-            if not api_key:
-                raise RuntimeError("OpenAI API key not found. Please set it in Settings → Integrations.")
-
-            client = OpenAI(
-                api_key=api_key,
-                base_url=llm_config['openai_base_url']
-            )
-
-            response = client.chat.completions.create(
-                model=llm_config['openai_model'],
-                messages=[{"role": "user", "content": prompt}],
-                max_tokens=4096,
-                temperature=0.7
-            )
-
-            logger.info(f"API response received. Model: {response.model}, Finish reason: {response.choices[0].finish_reason}")
-            changelog_content = response.choices[0].message.content.strip()
-
+        model = (settings.get("defaultModel") or "").strip()
+        if model:
+            logger.info(f"Changelog generation model (defaultModel): {model}")
         else:
-            raise RuntimeError(f"Unknown LLM provider: {llm_provider}")
+            legacy_provider = settings.get("llmProvider", "ollama")
+            if legacy_provider == "ollama":
+                model = f"ollama:{settings.get('llmOllamaModel', 'qwen3-30b-local:latest')}"
+            elif legacy_provider == "anthropic":
+                model = settings.get("llmAnthropicModel", "claude-sonnet-4-5-20250929")
+            elif legacy_provider == "openai":
+                model = f"openai:{settings.get('llmOpenaiModel', 'gpt-4o')}"
+            else:
+                raise RuntimeError(f"Unknown LLM provider: {legacy_provider}")
+            logger.info(f"Changelog generation model (legacy {legacy_provider}): {model}")
+
+        # Route through the factory: model string -> provider class.  For
+        # openai-compatible the endpoint (base_url + api_key) is resolved from
+        # saved llm_endpoints (Settings UI) or OPENAI_COMPATIBLE_* env vars —
+        # no "OPENAI_API_KEY must be in env" requirement any more.
+        from phase_config import infer_provider_from_model, get_provider_extra_kwargs
+        from providers.factory import get_qa_llm_provider
+
+        provider_name = infer_provider_from_model(model)
+        kwargs: dict = {"model": model}
+
+        if provider_name in ("openai-compatible", "ollama"):
+            # HTTP providers: no working dir.  openai-compatible also gets
+            # endpoint resolution; a legacy llm*BaseUrl in settings.json wins.
+            legacy_base_url = (
+                settings.get("llmOpenaiBaseUrl")
+                if provider_name == "openai-compatible"
+                else settings.get("llmOllamaBaseUrl")
+            ) or ""
+            if provider_name == "openai-compatible":
+                kwargs.update(get_provider_extra_kwargs(provider_name, model))
+            if legacy_base_url.strip():
+                kwargs["base_url"] = legacy_base_url.strip()
+        else:
+            # CLI-style providers (claude/codex/gemini) expect a working directory
+            kwargs["working_dir"] = project_path
+
+        provider = get_qa_llm_provider(provider_name, **kwargs)
+        logger.info(f"Using LLM provider: {provider_name} (model={kwargs['model']})")
+
+        async def _generate_text() -> str:
+            async with provider:
+                await provider.query(prompt)
+                parts: list[str] = []
+                async for msg in provider.receive_response():
+                    for block in getattr(msg, "content", []):
+                        text = getattr(block, "text", None)
+                        if text:
+                            parts.append(text)
+                return "".join(parts).strip()
+
+        changelog_content = asyncio.run(_generate_text())
 
         if not changelog_content:
             raise RuntimeError("No content generated by LLM")
 
     except Exception as e:
-        logger.error(f"Failed to generate changelog with {llm_provider}: {e}")
+        logger.error(f"Failed to generate changelog: {e}")
         raise RuntimeError(f"LLM generation failed: {str(e)}")
 
     # Formatting
     emit_phase(5, "FORMATTING")
 
     # Save to file
-    changelog_dir = project_path / ".magestic-ai" / "changelog"
+    changelog_dir = project_path / ".openmagic-ai" / "changelog"
     changelog_dir.mkdir(parents=True, exist_ok=True)
 
     output_file = changelog_dir / "generated.md"

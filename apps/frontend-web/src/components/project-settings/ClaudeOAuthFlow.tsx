@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { Button } from '../ui/button';
 import { Card, CardContent } from '../ui/card';
+import { useTranslation } from 'react-i18next';
 
 interface ClaudeOAuthFlowProps {
   onSuccess: () => void;
@@ -20,6 +21,7 @@ interface ClaudeOAuthFlowProps {
  * Guides users through authenticating with Claude using claude setup-token
  */
 export function ClaudeOAuthFlow({ onSuccess, onCancel }: ClaudeOAuthFlowProps) {
+  const { t } = useTranslation(['onboarding', 'common']);
   const [status, setStatus] = useState<'ready' | 'authenticating' | 'success' | 'error'>('ready');
   const [error, setError] = useState<string | null>(null);
   const [email, setEmail] = useState<string | undefined>();
@@ -128,15 +130,13 @@ export function ClaudeOAuthFlow({ onSuccess, onCancel }: ClaudeOAuthFlowProps) {
                 <Key className="h-6 w-6 text-info shrink-0 mt-0.5" />
                 <div className="flex-1 space-y-3">
                   <h3 className="text-lg font-medium text-foreground">
-                    Authenticate with Claude
+                    {t('claudeOAuthFlow.title')}
                   </h3>
                   <p className="text-sm text-muted-foreground">
-                    MagesticAI requires Claude AI authentication for AI-powered features like
-                    Task automation and Insights.
+                    {t('claudeOAuthFlow.intro')}
                   </p>
                   <p className="text-sm text-muted-foreground">
-                    This will open a browser window to authenticate with your Claude account.
-                    Your credentials are stored securely and are valid for 1 year.
+                    {t('claudeOAuthFlow.browserHint')}
                   </p>
                 </div>
               </div>
@@ -146,7 +146,7 @@ export function ClaudeOAuthFlow({ onSuccess, onCancel }: ClaudeOAuthFlowProps) {
           <div className="flex justify-center">
             <Button onClick={handleStartAuth} size="lg" className="gap-2">
               <Key className="h-5 w-5" />
-              Authenticate with Claude
+              {t('claudeOAuthFlow.title')}
             </Button>
           </div>
         </div>
@@ -161,10 +161,10 @@ export function ClaudeOAuthFlow({ onSuccess, onCancel }: ClaudeOAuthFlowProps) {
                 <Loader2 className="h-6 w-6 animate-spin text-info shrink-0" />
                 <div className="flex-1">
                   <h3 className="text-lg font-medium text-foreground">
-                    Authenticating...
+                    {t('claudeOAuthFlow.authenticatingTitle')}
                   </h3>
                   <p className="text-sm text-muted-foreground mt-1">
-                    A terminal window has opened. Please complete the authentication in your browser.
+                    {t('claudeOAuthFlow.terminalOpened')}
                   </p>
                 </div>
               </div>
@@ -173,13 +173,13 @@ export function ClaudeOAuthFlow({ onSuccess, onCancel }: ClaudeOAuthFlowProps) {
                 <div className="flex items-start gap-2">
                   <Info className="h-4 w-4 text-muted-foreground shrink-0 mt-0.5" />
                   <div className="text-xs text-muted-foreground space-y-1">
-                    <p className="font-medium">What's happening:</p>
+                    <p className="font-medium">{t('claudeOAuthFlow.whatsHappening')}</p>
                     <ol className="list-decimal list-inside space-y-1 ml-2">
-                      <li>A terminal opened and ran <code className="px-1 bg-muted rounded">claude setup-token</code></li>
-                      <li>Your browser should open to authenticate with Claude</li>
-                      <li>Complete the OAuth flow in your browser</li>
-                      <li>The terminal will display your token (starts with sk-ant-oat01-...)</li>
-                      <li>Magestic AI will automatically detect and save it</li>
+                      <li>{t('claudeOAuthFlow.step1')} <code className="px-1 bg-muted rounded">claude setup-token</code></li>
+                      <li>{t('claudeOAuthFlow.step2')}</li>
+                      <li>{t('claudeOAuthFlow.step3')}</li>
+                      <li>{t('claudeOAuthFlow.step4')}</li>
+                      <li>{t('claudeOAuthFlow.step5')}</li>
                     </ol>
                   </div>
                 </div>
@@ -197,14 +197,14 @@ export function ClaudeOAuthFlow({ onSuccess, onCancel }: ClaudeOAuthFlowProps) {
               <CheckCircle2 className="h-6 w-6 text-success shrink-0 mt-0.5" />
               <div className="flex-1">
                 <h3 className="text-lg font-medium text-success">
-                  Successfully Authenticated!
+                  {t('claudeOAuthFlow.successTitle')}
                 </h3>
                 <p className="text-sm text-success/80 mt-1">
-                  {email ? `Connected as ${email}` : 'Your Claude credentials have been saved'}
+                  {email ? t('claudeOAuthFlow.connectedAs', { email }) : t('claudeOAuthFlow.credentialsSaved')}
                 </p>
                 <div className="flex items-center gap-2 mt-3 text-xs text-success/70">
                   <Sparkles className="h-3 w-3" />
-                  <span>You can now use all MagesticAI features</span>
+                  <span>{t('claudeOAuthFlow.featuresReady')}</span>
                 </div>
               </div>
             </div>
@@ -221,7 +221,7 @@ export function ClaudeOAuthFlow({ onSuccess, onCancel }: ClaudeOAuthFlowProps) {
                 <AlertCircle className="h-5 w-5 text-destructive shrink-0 mt-0.5" />
                 <div className="flex-1">
                   <h3 className="text-lg font-medium text-destructive">
-                    Authentication Failed
+                    {t('claudeOAuthFlow.failedTitle')}
                   </h3>
                   <p className="text-sm text-destructive/80 mt-1">{error}</p>
                 </div>
@@ -231,11 +231,11 @@ export function ClaudeOAuthFlow({ onSuccess, onCancel }: ClaudeOAuthFlowProps) {
 
           <div className="flex justify-center gap-3">
             <Button onClick={handleRetry} variant="outline">
-              Retry
+              {t('common:buttons.retry')}
             </Button>
             {onCancel && (
               <Button onClick={onCancel} variant="ghost">
-                Cancel
+                {t('common:buttons.cancel')}
               </Button>
             )}
           </div>
@@ -246,7 +246,7 @@ export function ClaudeOAuthFlow({ onSuccess, onCancel }: ClaudeOAuthFlowProps) {
       {(status === 'ready' || status === 'authenticating') && onCancel && (
         <div className="flex justify-center pt-2">
           <Button onClick={onCancel} variant="ghost" size="sm">
-            Skip for now
+            {t('claudeOAuthFlow.skip')}
           </Button>
         </div>
       )}

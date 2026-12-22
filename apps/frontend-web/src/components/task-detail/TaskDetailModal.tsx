@@ -29,8 +29,17 @@ import {
   AlertTriangle,
   Pencil,
   X,
-  Zap
+  Zap,
+  Ship,
+  MoreHorizontal,
+  GitBranch
 } from 'lucide-react';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '../ui/dropdown-menu';
 import { cn } from '../../lib/utils';
 import { calculateProgress } from '../../lib/utils';
 import { startTask, stopTask, submitReview, recoverStuckTask, deleteTask, persistTaskStatus } from '../../stores/task-store';
@@ -272,6 +281,95 @@ function TaskDetailModalContent({ open, task, onOpenChange, onSwitchToTerminals,
     setShowCreatePRDialog(true);
   };
 
+  // Ship flow (Issue -> PR -> Ship): create/reuse PR, comment + close the
+  // linked GitHub issue.  The PR stays open for manual merge on GitHub.
+  const [showShipDialog, setShowShipDialog] = useState(false);
+  const [isShipping, setIsShipping] = useState(false);
+
+  // Publish flow: for tasks already merged into the project checkout (no
+  // worktree) — push a separate branch + open a PR, mergeable on GitHub later.
+  const [showPublishDialog, setShowPublishDialog] = useState(false);
+  const [isPublishing, setIsPublishing] = useState(false);
+
+  const handlePublish = async () => {
+    setIsPublishing(true);
+    setShowPublishDialog(false);
+    try {
+      const result = await window.API.publishTask(task.id);
+      if (result.success && result.data) {
+        const d = result.data;
+        const parts: string[] = [`${d.branch} → ${d.baseBranch}`];
+        if (d.commitsAhead !== null && d.commitsAhead !== undefined) {
+          parts.push(`${d.commitsAhead} commits`);
+        }
+        if (d.prUrl) parts.push(`PR: ${d.prUrl}`);
+        toast({
+          title: t('publish.success'),
+          description: parts.join(' · '),
+        });
+        if (d.prUrl) {
+          window.API.openExternal(d.prUrl);
+        }
+        onOpenChange(false);
+      } else {
+        toast({
+          variant: 'destructive',
+          title: t('publish.failed'),
+          description: result.error || undefined,
+        });
+      }
+    } catch (e) {
+      toast({
+        variant: 'destructive',
+        title: t('publish.failed'),
+        description: e instanceof Error ? e.message : undefined,
+      });
+    } finally {
+      setIsPublishing(false);
+    }
+  };
+
+  const handleShip = async () => {
+    setIsShipping(true);
+    setShowShipDialog(false);
+    try {
+      const result = await window.API.shipTask(task.id);
+      if (result.success && result.data) {
+        const d = result.data;
+        const parts: string[] = [];
+        if (d.prUrl) parts.push(`PR: ${d.prUrl}`);
+        if (d.issueNumber) {
+          const issueBits: string[] = [`Issue #${d.issueNumber}`];
+          if (d.commented) issueBits.push('commented');
+          if (d.closed) issueBits.push('closed');
+          parts.push(issueBits.join(' '));
+        }
+        toast({
+          title: t('ship.success'),
+          description: parts.length ? parts.join(' · ') : undefined,
+        });
+        if (d.prUrl) {
+          window.API.openExternal(d.prUrl);
+        }
+        onOpenChange(false);
+      } else {
+        toast({
+          variant: 'destructive',
+          title: t('ship.failed'),
+          description: result.error || undefined,
+        });
+      }
+    } catch (e) {
+      toast({
+        variant: 'destructive',
+        title: t('ship.failed'),
+        description: e instanceof Error ? e.message : undefined,
+      });
+    } finally {
+      setIsShipping(false);
+    }
+  };
+
   const handleDiscard = async () => {
     state.setIsDiscarding(true);
     state.setWorkspaceError(null);
@@ -345,9 +443,51 @@ function TaskDetailModalContent({ open, task, onOpenChange, onSwitchToTerminals,
 
     if (task.status === 'done') {
       return (
-        <div className="completion-state text-sm flex items-center gap-2 text-success">
-          <CheckCircle2 className="h-5 w-5" />
-          <span className="font-medium">Task completed</span>
+        <div className="completion-state text-sm flex items-center gap-3">
+          <Button
+            variant="default"
+            size="sm"
+            onClick={() => setShowShipDialog(true)}
+            disabled={isShipping}
+          >
+            {isShipping ? (
+              <>
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                {t('ship.shipping')}
+              </>
+            ) : (
+              <>
+                <Ship className="mr-2 h-4 w-4" />
+                {t('ship.button')}
+              </>
+            )}
+          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={isPublishing}
+                aria-label={t('publish.button')}
+              >
+                {isPublishing ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <MoreHorizontal className="h-4 w-4" />
+                )}
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onSelect={() => setShowPublishDialog(true)}>
+                <GitBranch className="mr-2 h-4 w-4" />
+                {t('publish.button')}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <span className="flex items-center gap-2 text-success">
+            <CheckCircle2 className="h-5 w-5" />
+            <span className="font-medium">Task completed</span>
+          </span>
         </div>
       );
     }
@@ -620,7 +760,7 @@ function TaskDetailModalContent({ open, task, onOpenChange, onSwitchToTerminals,
                       task={task}
                       worktreeSpecsPath={
                         state.worktreeStatus?.exists && state.worktreeStatus.worktreePath && task.specId
-                          ? `${state.worktreeStatus.worktreePath}/.magestic-ai/specs/${task.specId}`
+                          ? `${state.worktreeStatus.worktreePath}/.openmagic-ai/specs/${task.specId}`
                           : undefined
                       }
                     />
@@ -674,6 +814,74 @@ function TaskDetailModalContent({ open, task, onOpenChange, onSwitchToTerminals,
           }}
         />
       )}
+
+      {/* Ship Confirmation Dialog */}
+      <AlertDialog open={showShipDialog} onOpenChange={setShowShipDialog}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center gap-2">
+              <Ship className="h-5 w-5 text-primary" />
+              {t('ship.confirmTitle')}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {t('ship.confirmDescription')}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isShipping}>{t('ship.cancel')}</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={(e) => {
+                e.preventDefault();
+                handleShip();
+              }}
+              disabled={isShipping}
+            >
+              {isShipping ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  {t('ship.shipping')}
+                </>
+              ) : (
+                t('ship.confirmAction')
+              )}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Publish Confirmation Dialog */}
+      <AlertDialog open={showPublishDialog} onOpenChange={setShowPublishDialog}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center gap-2">
+              <GitBranch className="h-5 w-5 text-primary" />
+              {t('publish.confirmTitle')}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {t('publish.confirmDescription')}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isPublishing}>{t('publish.cancel')}</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={(e) => {
+                e.preventDefault();
+                handlePublish();
+              }}
+              disabled={isPublishing}
+            >
+              {isPublishing ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  {t('publish.publishing')}
+                </>
+              ) : (
+                t('publish.confirmAction')
+              )}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {/* Delete Confirmation Dialog */}
       <AlertDialog open={state.showDeleteDialog} onOpenChange={state.setShowDeleteDialog}>

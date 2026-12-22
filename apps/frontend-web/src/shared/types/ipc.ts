@@ -123,7 +123,7 @@ export interface DiscoveredProject {
   has_git: boolean;
   has_package_json: boolean;
   has_requirements: boolean;
-  has_magestic_ai: boolean;
+  has_openmagic_ai: boolean;
   has_claude_md: boolean;
 }
 
@@ -172,6 +172,23 @@ export interface API {
     baseBranch?: string;
     targetRepo?: string;
   }) => Promise<IPCResult<{ prUrl: string; prNumber: number | null; branch: string; baseBranch: string }>>;
+  shipTask: (taskId: string) => Promise<IPCResult<{
+    prUrl: string | null;
+    prNumber: number | null;
+    prReused: boolean;
+    issueNumber: number | null;
+    commented: boolean;
+    closed: boolean;
+    alreadyShipped: boolean;
+  }>>;
+  publishTask: (taskId: string) => Promise<IPCResult<{
+    branch: string;
+    baseBranch: string;
+    prUrl: string | null;
+    prNumber: number | null;
+    prReused: boolean;
+    commitsAhead: number | null;
+  }>>;
   getForkInfo: (projectPath: string) => Promise<IPCResult<{
     isFork: boolean;
     origin: string;
@@ -416,12 +433,12 @@ export interface API {
     callback: (projectId: string, error: string) => void
   ) => () => void;
 
-  // Magestic AI source update operations
+  // OpenMagic AI source update operations
   checkAutoBuildSourceUpdate: () => Promise<IPCResult<AutoBuildSourceUpdateCheck>>;
   downloadAutoBuildSourceUpdate: () => void;
   getAutoBuildSourceVersion: () => Promise<IPCResult<string>>;
 
-  // Magestic AI source update event listeners
+  // OpenMagic AI source update event listeners
   onAutoBuildSourceUpdateProgress: (
     callback: (progress: AutoBuildSourceUpdateProgress) => void
   ) => () => void;
@@ -446,7 +463,7 @@ export interface API {
   openExternal: (url: string) => Promise<void>;
   openTerminal: (dirPath: string) => Promise<IPCResult<void>>;
 
-  // Magestic AI source environment operations
+  // OpenMagic AI source environment operations
   getSourceEnv: () => Promise<IPCResult<SourceEnvConfig>>;
   updateSourceEnv: (config: { claudeOAuthToken?: string }) => Promise<IPCResult>;
   checkSourceToken: () => Promise<IPCResult<SourceEnvCheckResult>>;
@@ -454,7 +471,7 @@ export interface API {
   // Changelog operations
   getChangelogDoneTasks: (projectId: string, tasks?: Task[]) => Promise<IPCResult<ChangelogTask[]>>;
   loadTaskSpecs: (projectId: string, taskIds: string[]) => Promise<IPCResult<TaskSpecContent[]>>;
-  generateChangelog: (request: ChangelogGenerationRequest) => void; // Async with progress events
+  generateChangelog: (request: ChangelogGenerationRequest) => Promise<IPCResult<{ message?: string }>>; // Async with progress events; resolves when generation starts
   saveChangelog: (request: ChangelogSaveRequest) => Promise<IPCResult<ChangelogSaveResult>>;
   readExistingChangelog: (projectId: string) => Promise<IPCResult<ExistingChangelog>>;
   suggestChangelogVersion: (

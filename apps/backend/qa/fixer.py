@@ -9,11 +9,17 @@ Memory Integration:
 - Saves fix outcomes and learnings after session
 """
 
+from __future__ import annotations
+
 from pathlib import Path
+from typing import TYPE_CHECKING
+
+# claude-agent-sdk is an optional dependency; only needed for type checking
+if TYPE_CHECKING:  # pragma: no cover
+    from claude_agent_sdk import ClaudeSDKClient
 
 # Memory integration for cross-session learning
 from agents.memory_manager import get_graphiti_context, save_session_memory
-from claude_agent_sdk import ClaudeSDKClient
 from debug import debug, debug_detailed, debug_error, debug_section, debug_success
 from security.tool_input_validator import get_safe_tool_input
 from task_logger import (
@@ -69,7 +75,7 @@ async def run_qa_fixer_session(
         - "error" if an error occurred
     """
     # Derive project_dir from spec_dir if not provided
-    # spec_dir is typically: /project/.magestic-ai/specs/001-name/
+    # spec_dir is typically: /project/.openmagic-ai/specs/001-name/
     if project_dir is None:
         # Walk up from spec_dir to find project root
         project_dir = spec_dir.parent.parent.parent

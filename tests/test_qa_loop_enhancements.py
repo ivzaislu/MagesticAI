@@ -11,7 +11,7 @@ Tests cover:
 
 import json
 
-# Add magestic-ai to path for imports
+# Add openmagic-ai to path for imports
 import sys
 import tempfile
 from datetime import datetime, timezone

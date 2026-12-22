@@ -2,7 +2,7 @@
 Runners Module
 ==============
 
-Standalone runners for various Magestic AI capabilities.
+Standalone runners for various OpenMagic AI capabilities.
 Each runner can be invoked from CLI or programmatically.
 """
 

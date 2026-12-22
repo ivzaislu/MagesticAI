@@ -5,6 +5,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { getAuthToken, setAuthToken, clearAuthToken } from '../lib/auth';
+import { wsManager } from '../lib/websocket';
 
 interface AuthState {
   isAuthenticated: boolean;
@@ -28,8 +29,11 @@ export const useAuthStore = create<AuthState>()(
         set({ isLoading: true, error: null });
 
         try {
-          // Validate token by making a test request
-          const response = await fetch('/api/health', {
+          // Validate token against a protected endpoint. /api/health is
+          // public and answers 200 for ANY string, which let wrong tokens
+          // through the login screen; /api/settings (same as checkAuth)
+          // rejects them with 401 immediately.
+          const response = await fetch('/api/settings', {
             headers: {
               Authorization: `Bearer ${token}`,
             },
@@ -37,6 +41,9 @@ export const useAuthStore = create<AuthState>()(
 
           if (response.ok) {
             setAuthToken(token);
+            // Re-establish the global events WebSocket with the new token:
+            // it may have been rejected (4001) before login succeeded.
+            wsManager.reconnect('/ws/events');
             set({ isAuthenticated: true, isLoading: false });
             return true;
           } else {
@@ -97,7 +104,7 @@ export const useAuthStore = create<AuthState>()(
       },
     }),
     {
-      name: 'magestic-ai-auth',
+      name: 'openmagic-ai-auth',
       partialize: (state) => ({
         // Don't persist isAuthenticated - always re-check on load
       }),

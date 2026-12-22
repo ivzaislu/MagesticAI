@@ -350,6 +350,8 @@ export const webAPI: API & { _isWebMode: boolean } = {
   discardWorktree: (taskId: string) => post(`/tasks/${taskId}/worktree/discard`),
   createPRFromTask: (taskId: string, options?: { title?: string; body?: string; draft?: boolean; baseBranch?: string; targetRepo?: string }) =>
     post(`/tasks/${taskId}/worktree/create-pr`, options || {}),
+  shipTask: (taskId: string) => post(`/tasks/${taskId}/ship`),
+  publishTask: (taskId: string) => post(`/tasks/${taskId}/publish`),
   getForkInfo: (projectPath: string) =>
     get(`/github/fork-info?project_path=${encodeURIComponent(projectPath)}`),
   listWorktrees: (projectId: string) => get(`/projects/${projectId}/worktrees`),
@@ -689,7 +691,7 @@ export const webAPI: API & { _isWebMode: boolean } = {
   onReleaseComplete: (callback) => registerCallback('release:complete', callback),
   onReleaseError: (callback) => registerCallback('release:error', callback),
 
-  // ========== Magestic AI Source Updates ==========
+  // ========== OpenMagic AI Source Updates ==========
   checkAutoBuildSourceUpdate: () => get('/updates/source/check'),
   downloadAutoBuildSourceUpdate: () => { post('/updates/source/download'); },
   getAutoBuildSourceVersion: () => get('/updates/source/version'),
@@ -719,9 +721,8 @@ export const webAPI: API & { _isWebMode: boolean } = {
     post(`/projects/${projectId}/changelog/done-tasks`, { tasks }),
   loadTaskSpecs: (projectId: string, taskIds: string[]) =>
     post(`/projects/${projectId}/changelog/specs`, { taskIds }),
-  generateChangelog: (request: ChangelogGenerationRequest) => {
-    post(`/projects/${request.projectId}/changelog/generate`, request);
-  },
+  generateChangelog: (request: ChangelogGenerationRequest) =>
+    post(`/projects/${request.projectId}/changelog/generate`, request),
   saveChangelog: (request: ChangelogSaveRequest) =>
     post(`/projects/${request.projectId}/changelog/save`, request),
   readExistingChangelog: (projectId: string) => get(`/projects/${projectId}/changelog`),

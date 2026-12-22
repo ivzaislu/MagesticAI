@@ -20,6 +20,13 @@ from pathlib import Path
 from ..config import get_settings
 from ..websockets.events import emit_task_status, emit_task_update, emit_task_logs_stream, emit_subtask_update
 
+# OpenAI-first defaults for this fork (Claude Agent SDK is optional).
+# DEFAULT_MODEL_ID: model used when a task specifies none.
+# FALLBACK_MODEL_ID: model swapped in when a task's model fails on first
+# attempt. Override either via environment variables.
+_DEFAULT_MODEL_ID = os.environ.get("DEFAULT_MODEL_ID", "openai:gpt-4o-mini")
+_FALLBACK_MODEL_ID = os.environ.get("FALLBACK_MODEL_ID", "openai:gpt-4o-mini")
+
 
 class TaskPhase(str, Enum):
     """Task execution phases."""
@@ -416,6 +423,11 @@ class AgentService:
         self._task_subtask_states: dict[str, dict[str, str]] = {}
         # Track spec directory per task for reading implementation plans
         self._spec_dirs: dict[str, Path] = {}
+        # Track approval-bypass (force) per task so auto-continuation
+        # restarts keep bypassing the plan-approval gate when the plan
+        # was approved via the web UI (otherwise run.py exits instantly
+        # at the gate and burns all continuation rounds)
+        self._task_force_flags: dict[str, bool] = {}
         # Track tasks that were manually stopped (to prevent _monitor_process from re-handling)
         self._task_stopped: set[str] = set()
 
@@ -472,7 +484,7 @@ class AgentService:
 
         Resolution order:
         1. Environment override (CLAUDE_CODE_OAUTH_TOKEN already set)
-        2. Active profile from ~/.magestic-ai/claude-profiles.json
+        2. Active profile from ~/.openmagic-ai/claude-profiles.json
         3. Best available profile (excluding failed profile if provided)
         4. Fallback to ~/.claude/oauth_token
 
@@ -602,7 +614,7 @@ class AgentService:
         import logging
         logger = logging.getLogger(__name__)
 
-        # Primary path: ~/.magestic-ai/auto-switch.json
+        # Primary path: ~/.openmagic-ai/auto-switch.json
         settings_file = Path(self.settings.PROJECTS_DATA_DIR) / "auto-switch.json"
 
         if not settings_file.exists():
@@ -737,10 +749,11 @@ class AgentService:
         cmd: list[str],
         env: dict,
     ) -> asyncio.subprocess.Process | None:
-        """Retry task execution with Claude Sonnet as fallback model.
+        """Retry task execution with the fallback model.
 
-        Called when a non-Claude model (Codex, Gemini, Ollama) fails.
-        Swaps the --model flag in the command to 'sonnet'.
+        Called when a task's model fails on the first attempt.
+        Swaps the --model flag in the command to FALLBACK_MODEL_ID
+        (default 'openai:gpt-4o-mini'; set the env var to override).
 
         Returns:
             New subprocess or None if retry not possible
@@ -751,28 +764,28 @@ class AgentService:
         profile_info = self._task_profiles.get(task_id, {})
         failed_model = profile_info.get("model", "unknown")
 
-        # Build new command with sonnet model
+        # Build new command with the fallback model
         new_cmd = list(cmd)
         if "--model" in new_cmd:
             model_idx = new_cmd.index("--model")
             if model_idx + 1 < len(new_cmd):
-                new_cmd[model_idx + 1] = "sonnet"
+                new_cmd[model_idx + 1] = _FALLBACK_MODEL_ID
         else:
-            new_cmd.extend(["--model", "sonnet"])
+            new_cmd.extend(["--model", _FALLBACK_MODEL_ID])
 
-        logger.info(f"[AgentService] [Model: sonnet] Fallback triggered for {task_id} (original: {failed_model})")
+        logger.info(f"[AgentService] [Model: {_FALLBACK_MODEL_ID}] Fallback triggered for {task_id} (original: {failed_model})")
 
         # Emit WebSocket event for model fallback
         from ..websockets.events import broadcast_event
         await broadcast_event("task:log", {
             "taskId": task_id,
             "type": "model_fallback",
-            "message": f"Model '{failed_model}' failed. Falling back to Claude Sonnet.",
+            "message": f"Model '{failed_model}' failed. Falling back to '{_FALLBACK_MODEL_ID}'.",
         })
 
         # Update tracking
         if task_id in self._task_profiles:
-            self._task_profiles[task_id]["model"] = "sonnet"
+            self._task_profiles[task_id]["model"] = _FALLBACK_MODEL_ID
             self._task_profiles[task_id]["attempt"] = 2
             self._task_profiles[task_id]["fallbackFrom"] = failed_model
 
@@ -1136,8 +1149,8 @@ class AgentService:
         logger = logging.getLogger(__name__)
 
         # Paths
-        worktree_spec = project_path / ".magestic-ai" / "worktrees" / "tasks" / spec_id / ".magestic-ai" / "specs" / spec_id
-        main_spec = project_path / ".magestic-ai" / "specs" / spec_id
+        worktree_spec = project_path / ".openmagic-ai" / "worktrees" / "tasks" / spec_id / ".openmagic-ai" / "specs" / spec_id
+        main_spec = project_path / ".openmagic-ai" / "specs" / spec_id
 
         # Ensure main spec dir exists
         main_spec.mkdir(parents=True, exist_ok=True)
@@ -1177,7 +1190,11 @@ class AgentService:
                             preserved_reason = main_plan.get("reviewReason")
 
                             # Build map of main spec subtask statuses
-                            STATUS_ORDER = {"pending": 0, "in_progress": 1, "completed": 2, "failed": 2}
+                            # Ranks guard against status regressions on merge:
+                            # higher rank wins. "blocked" ranks above "pending"
+                            # so an environment-blocked subtask is not silently
+                            # reset by a stale worktree copy.
+                            STATUS_ORDER = {"pending": 0, "blocked": 1, "in_progress": 1, "completed": 2, "failed": 2}
                             main_subtask_statuses = {}
                             for phase in main_plan.get("phases", []):
                                 for subtask in phase.get("subtasks", []):
@@ -1366,7 +1383,7 @@ class AgentService:
                             _, detected_spec_id = task_id.split(":", 1)
 
                         if detected_spec_id:
-                            detected_spec_dir = project_path / ".magestic-ai" / "specs" / detected_spec_id
+                            detected_spec_dir = project_path / ".openmagic-ai" / "specs" / detected_spec_id
                             plan_review_file = detected_spec_dir / "plan_review.html"
 
                             # Check if plan_review.html exists (indicates review checkpoint reached)
@@ -1432,19 +1449,20 @@ class AgentService:
             exit_model = self._task_profiles.get(task_id, {}).get("model", "unknown")
             logger.info(f"[AgentService] [Model: {exit_model}] Task {task_id} process exited with code {return_code}")
 
-            # Early model fallback: if a non-Claude model failed, retry with Sonnet
-            # before any other processing (spec detection, plan status, etc.)
+            # Early model fallback: if the task's model failed on the first
+            # attempt and it differs from the configured fallback model,
+            # retry with the fallback before any other processing.
             if return_code != 0 and cmd and env:
                 _fb_info = self._task_profiles.get(task_id, {})
                 _fb_model = _fb_info.get("model", "")
                 _fb_attempt = _fb_info.get("attempt", 1)
-                _fb_is_non_claude = (
+                _fb_should_retry = (
                     _fb_model
-                    and not _fb_model.startswith("claude-")
-                    and _fb_model not in ("haiku", "sonnet", "opus", "opus-1m")
+                    and _fb_model != _FALLBACK_MODEL_ID
+                    and _fb_attempt <= 1
                 )
-                logger.info(f"[AgentService] Fallback check: model={_fb_model!r}, attempt={_fb_attempt}, is_non_claude={_fb_is_non_claude}, cmd={'yes' if cmd else 'no'}, env={'yes' if env else 'no'}")
-                if _fb_is_non_claude and _fb_attempt <= 1:
+                logger.info(f"[AgentService] Fallback check: model={_fb_model!r}, attempt={_fb_attempt}, should_retry={_fb_should_retry}, cmd={'yes' if cmd else 'no'}, env={'yes' if env else 'no'}")
+                if _fb_should_retry:
                     new_proc = await self._retry_task_with_fallback_model(
                         task_id, project_path, spec_id, cmd, env
                     )
@@ -1475,7 +1493,7 @@ class AgentService:
                                 cmd=None, env=None
                             )
                         )
-                        logger.info(f"[AgentService] Task {task_id} restarted with fallback model (sonnet)")
+                        logger.info(f"[AgentService] Task {task_id} restarted with fallback model ({_FALLBACK_MODEL_ID})")
                         return
 
             # Special case: Spec creation (project_path provided, spec_id is None)
@@ -1483,7 +1501,7 @@ class AgentService:
             if project_path and not spec_id:
                 logger.info("[AgentService] Spec creation completed, detecting created spec...")
                 try:
-                    specs_dir = project_path / ".magestic-ai" / "specs"
+                    specs_dir = project_path / ".openmagic-ai" / "specs"
                     if specs_dir.exists():
                         # Find the newest spec directory (just created)
                         spec_dirs = sorted(
@@ -1566,7 +1584,7 @@ class AgentService:
             # Code 0: auto_continue mode (web UI) - exits cleanly after saving review state
             # Code 1: CLI mode - exits with error when blocked (legacy behavior)
             if project_path and spec_id:
-                spec_dir = project_path / ".magestic-ai" / "specs" / spec_id
+                spec_dir = project_path / ".openmagic-ai" / "specs" / spec_id
                 review_state_file = spec_dir / "review_state.json"
 
                 # If review_state.json exists with approved=false, task is waiting for human review
@@ -1635,7 +1653,7 @@ class AgentService:
 
             # Check for early failure and attempt profile failover
             if return_code != 0 and project_path and spec_id and cmd and env:
-                spec_dir = project_path / ".magestic-ai" / "specs" / spec_id
+                spec_dir = project_path / ".openmagic-ai" / "specs" / spec_id
 
                 # Check if this is an early failure (no logs written)
                 is_early = self._is_early_failure(spec_dir, return_code)
@@ -1741,12 +1759,14 @@ class AgentService:
 
             # Auto-continuation: if process exited successfully but subtasks remain,
             # restart execution instead of marking as completed (max 10 continuation rounds)
+            blocked_awaiting_review = False
+            failed_count = 0
+            pending_count = 0
             if return_code == 0 and spec_id and project_path and cmd and env:
-                plan_file = project_path / ".magestic-ai" / "specs" / spec_id / "implementation_plan.json"
+                plan_file = project_path / ".openmagic-ai" / "specs" / spec_id / "implementation_plan.json"
                 if plan_file.exists():
                     try:
                         plan_data = json.loads(plan_file.read_text())
-                        pending_count = 0
                         completed_count = 0
                         total_count = 0
                         for phase in plan_data.get("phases", []):
@@ -1757,12 +1777,33 @@ class AgentService:
                                     pending_count += 1
                                 elif st == "completed":
                                     completed_count += 1
+                                elif st == "failed":
+                                    failed_count += 1
 
                         # Track continuation rounds to prevent infinite loops
                         continuation_key = f"_continuation_{task_id}"
                         round_num = getattr(self, continuation_key, 0) + 1
 
-                        if pending_count > 0 and round_num <= 10:
+                        # Anti-spin guard: run.py exits with code 0 when the plan
+                        # awaits human approval (BUILD BLOCKED gate). Restarting
+                        # without --force would exit instantly again and burn all
+                        # 10 rounds within seconds. Stop and wait for approval.
+                        blocked = (
+                            pending_count > 0
+                            and self._approval_gate_would_block(task_id, project_path, spec_id)
+                        )
+                        if blocked:
+                            logger.warning(
+                                f"[AgentService] Auto-continuation stopped for {spec_id}: "
+                                f"plan awaits human approval (run.py would block again). "
+                                f"Marking task for human_review."
+                            )
+                            # Reset round counter so a later approval resumes fresh
+                            if hasattr(self, continuation_key):
+                                delattr(self, continuation_key)
+                            blocked_awaiting_review = True
+
+                        if pending_count > 0 and round_num <= 10 and not blocked:
                             setattr(self, continuation_key, round_num)
                             logger.info(
                                 f"[AgentService] Auto-continuation round {round_num}: "
@@ -1794,6 +1835,7 @@ class AgentService:
                                     project_path=project_path,
                                     spec_id=spec_id,
                                     auto_continue=True,
+                                    force=self._task_force_flags.get(task_id, False),
                                 )
                                 logger.info(f"[AgentService] Auto-continuation started for {spec_id} (round {round_num})")
                                 return  # Exit this monitor — new monitor will take over
@@ -1805,17 +1847,32 @@ class AgentService:
                                 f"[AgentService] Auto-continuation limit reached (10 rounds) for {spec_id}, "
                                 f"{pending_count} subtasks still pending"
                             )
-                        else:
-                            # All subtasks done — clean up continuation tracker
+                        elif not blocked:
+                            # No pending subtasks left - clean up continuation tracker
                             if hasattr(self, continuation_key):
                                 delattr(self, continuation_key)
-                            logger.info(f"[AgentService] All {total_count} subtasks completed for {spec_id}")
+                            if failed_count > 0:
+                                logger.warning(
+                                    f"[AgentService] Run finished with {failed_count} failed "
+                                    f"subtask(s) for {spec_id} "
+                                    f"({completed_count}/{total_count} completed)"
+                                )
+                            else:
+                                logger.info(f"[AgentService] All {total_count} subtasks completed for {spec_id}")
                     except (json.JSONDecodeError, OSError) as e:
                         logger.warning(f"[AgentService] Could not check subtask status for auto-continuation: {e}")
 
             # Update implementation_plan.json status for frontend display
             if spec_id and project_path:
-                status = "completed" if return_code == 0 else "failed"
+                if blocked_awaiting_review:
+                    status = "human_review"
+                elif failed_count > 0 and pending_count == 0 and return_code == 0:
+                    # Process exited 0 but the plan contains failed subtasks
+                    # (e.g. a ci-fix round that gave up). Do NOT mark it
+                    # completed - surface as failed -> human_review/errors.
+                    status = "failed"
+                else:
+                    status = "completed" if return_code == 0 else "failed"
                 logger.info(f"[AgentService._monitor_process] About to call _update_plan_status: spec_id={spec_id}, status={status}, task_id={task_id}, project_path={project_path}")
                 await self._update_plan_status(project_path, spec_id, status, task_id)
                 logger.info(f"[AgentService._monitor_process] _update_plan_status call completed")
@@ -1826,7 +1883,16 @@ class AgentService:
             # Emit completion/failure progress with previous_phase to trigger status event
             # NOTE: Cleanup is deferred until AFTER these emissions so _emit_progress
             # can still read _spec_dirs (for plan file), _task_sequence_numbers, and _task_start_times
-            if return_code == 0:
+            if blocked_awaiting_review:
+                await self._emit_progress(
+                    TaskProgress(
+                        task_id=task_id,
+                        phase=TaskPhase.PLAN_REVIEW,
+                        message="Paused: plan awaits human approval",
+                    ),
+                    previous_phase=actual_phase,  # Enable status event emission
+                )
+            elif return_code == 0:
                 await self._emit_progress(
                     TaskProgress(
                         task_id=task_id,
@@ -1909,6 +1975,40 @@ class AgentService:
                 message=f"Task monitoring error: {e}",
             ))
 
+    def _approval_gate_would_block(self, task_id: str, project_path: Path, spec_id: str) -> bool:
+        """Check if run.py would exit at the plan-approval gate (BUILD BLOCKED).
+
+        Returns True when: the task requires human review before coding,
+        no --force bypass is in effect, and the stored approval is missing
+        or invalid (spec/plan changed since approval). Used to stop the
+        auto-continuation loop from restarting run.py over and over when
+        it exits instantly waiting for human approval.
+        """
+        import logging
+        logger = logging.getLogger(__name__)
+        try:
+            spec_dir = project_path / ".openmagic-ai" / "specs" / spec_id
+            meta_file = spec_dir / "task_metadata.json"
+            require_review = False
+            if meta_file.exists():
+                try:
+                    require_review = bool(
+                        json.loads(meta_file.read_text()).get("requireReviewBeforeCoding", False)
+                    )
+                except (json.JSONDecodeError, OSError):
+                    pass
+            if not require_review or self._task_force_flags.get(task_id, False):
+                return False
+            if str(self.backend_path) not in sys.path:
+                sys.path.insert(0, str(self.backend_path))
+            from review import ReviewState
+            review_state = ReviewState.load(spec_dir)
+            return not review_state.is_approval_valid(spec_dir)
+        except Exception as e:
+            # On any error, allow the restart (never block forever on our own bug)
+            logger.warning(f"[AgentService] _approval_gate_would_block check failed for {task_id}: {e}")
+            return False
+
     async def _update_plan_status(self, project_path: Path, spec_id: str, status: str, task_id: str) -> None:
         """Update the status field in implementation_plan.json after task completion.
 
@@ -1917,7 +2017,7 @@ class AgentService:
         """
         import logging
         logger = logging.getLogger(__name__)
-        plan_file = project_path / ".magestic-ai" / "specs" / spec_id / "implementation_plan.json"
+        plan_file = project_path / ".openmagic-ai" / "specs" / spec_id / "implementation_plan.json"
         logger.info(f"[AgentService._update_plan_status] CALLED for spec_id={spec_id}, status={status}, task_id={task_id}")
         logger.info(f"[AgentService._update_plan_status] plan_file path: {plan_file}")
         logger.info(f"[AgentService._update_plan_status] plan_file exists: {plan_file.exists()}")
@@ -2114,7 +2214,7 @@ class AgentService:
         # Parse spec_id from task_id (format: "project_id:spec_id")
         if ":" in task_id:
             _, spec_id = task_id.split(":", 1)
-            spec_dir = project_path / ".magestic-ai" / "specs" / spec_id
+            spec_dir = project_path / ".openmagic-ai" / "specs" / spec_id
         else:
             # Fallback: no project ID prefix (shouldn't happen in web mode)
             spec_dir = None
@@ -2151,7 +2251,7 @@ class AgentService:
             cmd.extend(["--model", spec_phase_model])
             logger.info(f"[AgentService] [Model: {spec_phase_model}] Starting spec creation for {task_id}")
         else:
-            logger.info(f"[AgentService] [Model: sonnet] Starting spec creation for {task_id} (default)")
+            logger.info(f"[AgentService] [Model: {_DEFAULT_MODEL_ID}] Starting spec creation for {task_id} (default)")
 
         # Fix 1: Only auto-approve if task doesn't require manual review
         if should_auto_approve:
@@ -2195,8 +2295,8 @@ class AgentService:
             except Exception as e:
                 logger.warning(f"[AgentService] Failed to load backend .env: {e}")
 
-        # Load project .magestic-ai/.env for project-level settings (USE_CLAUDE_MD, etc.)
-        project_env_file = project_path / ".magestic-ai" / ".env"
+        # Load project .openmagic-ai/.env for project-level settings (USE_CLAUDE_MD, etc.)
+        project_env_file = project_path / ".openmagic-ai" / ".env"
         if project_env_file.exists():
             try:
                 with open(project_env_file) as f:
@@ -2224,11 +2324,11 @@ class AgentService:
                 "profileId": profile_id,
                 "profileName": profile_name,
                 "attempt": 1,
-                "model": spec_phase_model or "sonnet",
+                "model": spec_phase_model or _DEFAULT_MODEL_ID,
             }
         else:
-            logger.warning("[AgentService] No Claude OAuth token available for spec creation")
-            self._task_profiles[task_id] = {"attempt": 1, "model": spec_phase_model or "sonnet"}
+            logger.warning("[AgentService] No Claude OAuth token available for spec creation (OpenAI-compatible providers do not need one)")
+            self._task_profiles[task_id] = {"attempt": 1, "model": spec_phase_model or _DEFAULT_MODEL_ID}
 
         # Start subprocess with a pseudo-TTY to prevent "Stream closed" errors
         # Claude Code CLI expects a TTY for permission handling
@@ -2300,6 +2400,10 @@ class AgentService:
         if task_id in self.running_tasks:
             raise ValueError(f"Task {task_id} is already running")
 
+        # Remember whether this run bypasses the approval gate; auto-continuation
+        # restarts (see _monitor_process) read this to keep the same behavior.
+        self._task_force_flags[task_id] = bool(force)
+
         # Build command
         cmd = [
             sys.executable,
@@ -2313,7 +2417,7 @@ class AgentService:
 
             # Check if human review before coding is required
             # If so, don't pass --force to allow the approval gate
-            spec_dir = project_path / ".magestic-ai" / "specs" / spec_id
+            spec_dir = project_path / ".openmagic-ai" / "specs" / spec_id
             requirements_file = spec_dir / "requirements.json"
             task_metadata_file = spec_dir / "task_metadata.json"
             require_review = False
@@ -2404,8 +2508,8 @@ class AgentService:
             except Exception as e:
                 logger.warning(f"[AgentService] Failed to load backend .env: {e}")
 
-        # Load project .magestic-ai/.env for project-level settings (USE_CLAUDE_MD, etc.)
-        project_env_file = project_path / ".magestic-ai" / ".env"
+        # Load project .openmagic-ai/.env for project-level settings (USE_CLAUDE_MD, etc.)
+        project_env_file = project_path / ".openmagic-ai" / ".env"
         if project_env_file.exists():
             try:
                 with open(project_env_file) as f:
@@ -2427,13 +2531,13 @@ class AgentService:
             env["CLAUDE_CODE_OAUTH_TOKEN"] = token
             logger.info(f"[AgentService] Using Claude profile: {profile_name} ({profile_id})")
             # Store for potential retry — read model from task_metadata.json
-            exec_model = "sonnet"  # default
-            exec_spec_dir = project_path / ".magestic-ai" / "specs" / spec_id
+            exec_model = _DEFAULT_MODEL_ID  # OpenAI-first default
+            exec_spec_dir = project_path / ".openmagic-ai" / "specs" / spec_id
             exec_metadata_file = exec_spec_dir / "task_metadata.json"
             if exec_metadata_file.exists():
                 try:
                     exec_metadata = json.loads(exec_metadata_file.read_text())
-                    exec_model = exec_metadata.get("model", "sonnet")
+                    exec_model = exec_metadata.get("model", _DEFAULT_MODEL_ID)
                 except (json.JSONDecodeError, OSError):
                     pass
             self._task_profiles[task_id] = {
@@ -2445,7 +2549,7 @@ class AgentService:
         else:
             logger.warning("[AgentService] No Claude OAuth token available")
 
-        exec_model_display = self._task_profiles.get(task_id, {}).get("model", "sonnet")
+        exec_model_display = self._task_profiles.get(task_id, {}).get("model", _DEFAULT_MODEL_ID)
         logger.info(f"[AgentService] [Model: {exec_model_display}] Starting task execution for {task_id}")
         logger.info(f"[AgentService] Command: {' '.join(cmd)}")
 
@@ -2477,12 +2581,12 @@ class AgentService:
 
         # Create TaskLogWriter for detailed phase logs
         # Write to worktree spec dir (will be synced to main spec dir)
-        worktree_spec_dir = project_path / ".magestic-ai" / "worktrees" / "tasks" / spec_id / ".magestic-ai" / "specs" / spec_id
+        worktree_spec_dir = project_path / ".openmagic-ai" / "worktrees" / "tasks" / spec_id / ".openmagic-ai" / "specs" / spec_id
         worktree_spec_dir.mkdir(parents=True, exist_ok=True)
         log_writer = TaskLogWriter(worktree_spec_dir)
 
         # Also write to main spec dir for immediate visibility
-        main_spec_dir = project_path / ".magestic-ai" / "specs" / spec_id
+        main_spec_dir = project_path / ".openmagic-ai" / "specs" / spec_id
         main_spec_dir.mkdir(parents=True, exist_ok=True)
         main_log_writer = TaskLogWriter(main_spec_dir)
 
@@ -2551,7 +2655,7 @@ class AgentService:
 
         # Persist failed status to implementation_plan.json
         if spec_dir:
-            # Derive project_path: spec_dir is .magestic-ai/specs/XXX, project root is 3 levels up
+            # Derive project_path: spec_dir is .openmagic-ai/specs/XXX, project root is 3 levels up
             project_path = spec_dir.parent.parent.parent
             spec_id = task_id.split(":", 1)[1] if ":" in task_id else task_id
             await self._update_plan_status(project_path, spec_id, "failed", task_id)

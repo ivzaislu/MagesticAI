@@ -21,7 +21,7 @@ Usage:
     export OPENAI_API_KEY=sk-...
 
     # Run the test:
-    cd magestic-ai
+    cd openmagic-ai
     python integrations/graphiti/test_graphiti_memory.py
 
     # Or run specific tests:
@@ -39,15 +39,15 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
-# Add magestic-ai to path
-magestic_ai_dir = Path(__file__).parent.parent.parent
-sys.path.insert(0, str(magestic_ai_dir))
+# Add openmagic-ai to path
+openmagic_ai_dir = Path(__file__).parent.parent.parent
+sys.path.insert(0, str(openmagic_ai_dir))
 
 # Load .env file
 try:
     from dotenv import load_dotenv
 
-    env_file = magestic_ai_dir / ".env"
+    env_file = openmagic_ai_dir / ".env"
     if env_file.exists():
         load_dotenv(env_file)
         print(f"Loaded .env from {env_file}")
@@ -380,7 +380,7 @@ async def test_ollama_embeddings() -> bool:
         print("  Generating test embedding...")
 
         test_text = (
-            "This is a test embedding for Magestic AI memory system using LadybugDB."
+            "This is a test embedding for OpenMagic AI memory system using LadybugDB."
         )
 
         resp = requests.post(
@@ -623,7 +623,7 @@ async def main():
     )
     parser.add_argument(
         "--db-path",
-        default=os.path.expanduser("~/.magestic-ai/memories"),
+        default=os.path.expanduser("~/.openmagic-ai/memories"),
         help="Database path",
     )
     parser.add_argument(
@@ -711,7 +711,7 @@ async def main():
     print()
     print("    # Test with production database:")
     print(
-        "    python integrations/graphiti/test_graphiti_memory.py --database magestic_ai_memory"
+        "    python integrations/graphiti/test_graphiti_memory.py --database openmagic_ai_memory"
     )
     print()
 

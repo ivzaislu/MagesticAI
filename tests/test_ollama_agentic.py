@@ -209,8 +209,18 @@ class TestAgenticProviderInit:
         p = OllamaAgenticProvider()
         assert p._model == "llama3.2"
         assert p._base_url == "http://localhost:11434"
-        assert p._max_turns == 25
+        assert p._max_turns == 200
         assert p._timeout == 600
+
+    def test_max_turns_env_override(self, monkeypatch):
+        monkeypatch.setenv("OLLAMA_MAX_TURNS", "77")
+        p = OllamaAgenticProvider()
+        assert p._max_turns == 77
+
+    def test_max_turns_explicit_beats_env(self, monkeypatch, tmp_path):
+        monkeypatch.setenv("OLLAMA_MAX_TURNS", "77")
+        p = OllamaAgenticProvider(working_dir=tmp_path, max_turns=10)
+        assert p._max_turns == 10
 
     def test_custom_values(self, tmp_path):
         p = OllamaAgenticProvider(
@@ -398,7 +408,7 @@ class TestOllamaAgenticLive:
         """Model should call Read tool to read a file and describe its contents."""
         # Create a temp file with known content
         test_file = tmp_path / "greeting.txt"
-        test_file.write_text("Hello from MagesticAI integration test!\nLine two here.\n")
+        test_file.write_text("Hello from OpenMagic AI integration test!\nLine two here.\n")
 
         prompt = (
             f"Read the file at {test_file} and tell me what's in it. "
@@ -423,13 +433,13 @@ class TestOllamaAgenticLive:
             if type(msg).__name__ == "UserMessage":
                 for block in msg.content:
                     if type(block).__name__ == "ToolResultBlock":
-                        if "Hello from MagesticAI" in str(block.content):
+                        if "Hello from OpenMagic AI" in str(block.content):
                             tool_result_found = True
 
         assert tool_use_found, f"Expected Read tool call in messages: {self._summarize(messages)}"
         assert tool_result_found, f"Expected tool result with file content: {self._summarize(messages)}"
         # The final text should reference the file content in some way
-        assert ("hello" in final_text.lower() or "magesticai" in final_text.lower()
+        assert ("hello" in final_text.lower() or "openmagicai" in final_text.lower()
                 or "greeting" in final_text.lower() or "integration" in final_text.lower()), \
             f"Expected final text to reference file content. Got: {final_text[:500]}"
 

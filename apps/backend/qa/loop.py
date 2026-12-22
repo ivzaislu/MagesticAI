@@ -311,6 +311,7 @@ async def run_qa_validation_loop(
                 MAX_QA_ITERATIONS,
                 verbose,
                 previous_error=last_error_context,  # Pass error context for self-correction
+                model=qa_model,  # For tool-capable fallback matching this provider
             )
 
         iteration_duration = time_module.time() - iteration_start
@@ -343,7 +344,7 @@ async def run_qa_validation_loop(
             print("\nAll acceptance criteria verified.")
             print("The implementation is production-ready.")
             print("\nNext steps:")
-            print("  1. Review the magestic-ai/* branch")
+            print("  1. Review the openmagic-ai/* branch")
             print("  2. Create a PR and merge to main")
 
             # End validation phase successfully

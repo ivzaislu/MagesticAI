@@ -8,10 +8,10 @@ import asyncio
 import json
 from pathlib import Path
 
-from client import create_client
 from debug import debug, debug_error, debug_section, debug_success
-from init import init_magestic_ai_dir
-from phase_config import get_thinking_budget
+from init import init_openmagic_ai_dir
+from phase_config import DEFAULT_PHASE_MODEL, get_thinking_budget
+from providers.factory import create_llm_client
 from ui import Icons, box, icon, muted, print_section, print_status
 
 from .competitor_analyzer import CompetitorAnalyzer
@@ -27,7 +27,7 @@ class RoadmapOrchestrator:
         self,
         project_dir: Path,
         output_dir: Path | None = None,
-        model: str = "sonnet",  # Changed from "opus" (fix #433)
+        model: str = DEFAULT_PHASE_MODEL,  # OpenAI-first default (any provider string)
         thinking_level: str = "medium",
         refresh: bool = False,
         enable_competitor_analysis: bool = False,
@@ -41,14 +41,14 @@ class RoadmapOrchestrator:
         self.enable_competitor_analysis = enable_competitor_analysis
         self.refresh_competitor_analysis = refresh_competitor_analysis
 
-        # Default output to project's .magestic-ai directory (installed instance)
-        # Note: magestic-ai/ is source code, .magestic-ai/ is the installed instance
+        # Default output to project's .openmagic-ai directory (installed instance)
+        # Note: openmagic-ai/ is source code, .openmagic-ai/ is the installed instance
         if output_dir:
             self.output_dir = Path(output_dir)
         else:
-            # Initialize .magestic-ai directory and ensure it's in .gitignore
-            init_magestic_ai_dir(self.project_dir)
-            self.output_dir = self.project_dir / ".magestic-ai" / "roadmap"
+            # Initialize .openmagic-ai directory and ensure it's in .gitignore
+            init_openmagic_ai_dir(self.project_dir)
+            self.output_dir = self.project_dir / ".openmagic-ai" / "roadmap"
 
         self.output_dir.mkdir(parents=True, exist_ok=True)
 
@@ -58,7 +58,7 @@ class RoadmapOrchestrator:
             self.project_dir,
             self.output_dir,
             self.model,
-            create_client,
+            create_llm_client,  # routes Claude SDK vs OpenAI-compatible by model string
             self.thinking_budget,
         )
 

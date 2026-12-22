@@ -386,7 +386,7 @@ class IssueBatcher:
 
     Usage:
         batcher = IssueBatcher(
-            github_dir=Path(".magestic-ai/github"),
+            github_dir=Path(".openmagic-ai/github"),
             repo="owner/repo",
         )
 

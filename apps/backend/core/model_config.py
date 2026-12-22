@@ -11,8 +11,12 @@ import os
 
 logger = logging.getLogger(__name__)
 
-# Default model for utility operations (commit messages, merge resolution)
-DEFAULT_UTILITY_MODEL = "claude-haiku-4-5-20251001"
+# Default model for utility operations (commit messages, merge resolution).
+# OpenAI-first default: works via the OpenAI-compatible provider with just
+# OPENAI_API_KEY (or a saved llm_endpoint) — no Claude SDK required.
+# Override with UTILITY_MODEL_ID for any provider format, e.g.
+# "claude-haiku-4-5-20251001" (Claude SDK path) or "ollama:qwen2.5-coder".
+DEFAULT_UTILITY_MODEL = "openai:gpt-4o-mini"
 
 
 def get_utility_model_config(

@@ -1,0 +1,95 @@
+{
+  "sections": {
+    "project": "Проект",
+    "tools": "Инструменты"
+  },
+  "items": {
+    "kanban": "Задачи",
+    "terminals": "Терминал",
+    "editor": "Файлы",
+    "chat": "Чат",
+    "changelog": "Список изменений",
+    "context": "Индекс и память",
+    "githubIssues": "GitHub Issues",
+    "githubPRs": "GitHub PRs",
+    "gitlabIssues": "GitLab Issues",
+    "gitlabMRs": "GitLab MRs",
+    "worktrees": "Worktrees",
+    "agentTools": "MCP",
+    "skills": "Навыки"
+  },
+  "actions": {
+    "settings": "Настройки",
+    "help": "Помощь и обратная связь",
+    "newTask": "Задача",
+    "logout": "Выйти"
+  },
+  "tooltips": {
+    "settings": "Настройки приложения",
+    "help": "Помощь и обратная связь",
+    "logout": "Выйти и вернуться на экран входа"
+  },
+  "logoutDialog": {
+    "title": "Выйти",
+    "description": "Вы уверены, что хотите выйти? Потребуется снова ввести API-токен.",
+    "confirm": "Выйти",
+    "cancel": "Отмена"
+  },
+  "messages": {
+    "initializeToCreateTasks": "Инициализируйте OpenMagic AI, чтобы создавать задачи"
+  },
+  "claudeCode": {
+    "checking": "Проверка Claude Code...",
+    "upToDate": "Claude Code обновлён",
+    "updateAvailable": "Доступно обновление Claude Code",
+    "notInstalled": "Claude Code не установлен",
+    "error": "Ошибка при проверке Claude Code",
+    "installed": "Установлен",
+    "outdated": "Доступно обновление",
+    "missing": "Не установлен",
+    "current": "Текущая версия",
+    "latest": "Последняя версия",
+    "lastChecked": "Последняя проверка",
+    "learnMore": "Подробнее о Claude Code",
+    "updateWarningTitle": "Обновить Claude Code?",
+    "updateWarningDescription": "Обновление закроет все запущенные сессии Claude Code. Несохранённая работа в них может быть потеряна. Сохраните работу перед продолжением.",
+    "updateAnyway": "Всё равно обновить",
+    "noToken": "Токен авторизации не настроен",
+    "tokenOk": "Токен авторизации настроен",
+    "noAuth": "Без авторизации",
+    "tokenConfigured": "Токен авторизации настроен",
+    "noTokenConfigured": "Токен авторизации не настроен",
+    "setupAuth": "Настроить авторизацию"
+  },
+  "localLLM": {
+    "running": "Запущен",
+    "notRunning": "Не запущен",
+    "notInstalled": "Не установлен",
+    "version": "Версия",
+    "models": "Модели",
+    "lastChecked": "Последняя проверка",
+    "availableModels": "Доступные модели",
+    "more": "ещё",
+    "startHint": "Ollama установлена, но не запущена. Запустите командой: ollama serve",
+    "install": "Установить Ollama"
+  },
+  "cliTools": {
+    "authenticated": "Авторизован",
+    "needsAuth": "Требуется авторизация",
+    "notInstalled": "Не установлен",
+    "updateAvailable": "Доступно обновление",
+    "installed": "Установлен",
+    "current": "Текущая версия",
+    "latest": "Последняя версия",
+    "lastChecked": "Последняя проверка",
+    "viaOAuth": "через OAuth",
+    "viaApiKey": "через API-ключ",
+    "viaGoogleLogin": "через вход Google",
+    "tokenExpires": "Токен истекает",
+    "loginInTerminal": "Войти",
+    "waitingForAuth": "Ожидание...",
+    "importCredentials": "Импортировать учётные данные",
+    "loginHintCodex": "Завершите вход в окне браузера. Codex CLI выполнит авторизацию через OpenAI.",
+    "loginHintGemini": "Завершите вход в окне браузера. Gemini CLI выполнит авторизацию через Google."
+  }
+}

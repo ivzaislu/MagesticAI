@@ -201,7 +201,7 @@ class EndpointVerifier:
         self.verify_endpoint("settings.py", "set_active_api_profile", "2.4",
                            "Set active API profile")
         self.verify_endpoint("projects.py", "update_project_settings", "2.5",
-                           "Save project settings to .magestic-ai/.env")
+                           "Save project settings to .openmagic-ai/.env")
         self.verify_endpoint("roadmap.py", "update_feature_status", "2.6",
                            "Update feature status in roadmap.json")
         self.verify_endpoint("roadmap.py", "update_idea_status", "2.7",
@@ -288,9 +288,9 @@ class EndpointVerifier:
         print("=" * 80)
 
         self.verify_endpoint("projects.py", "scan_for_projects", "13.1",
-                           "Scan filesystem for Magestic AI projects")
+                           "Scan filesystem for OpenMagic AI projects")
         self.verify_endpoint("settings.py", "update_source_env", "13.2",
-                           "Update Magestic AI source environment config")
+                           "Update OpenMagic AI source environment config")
 
     def print_summary(self):
         """Print verification summary."""

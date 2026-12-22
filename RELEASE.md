@@ -1,10 +1,10 @@
 # Release Process
 
-This document describes how releases are created for MagesticAI.
+This document describes how releases are created for OpenMagic AI.
 
 ## Overview
 
-MagesticAI uses a simplified release process with version bumping and changelog management.
+OpenMagic AI uses a simplified release process with version bumping and changelog management.
 
 ```
 ┌─────────────────────────────────────────────────────────────────┐
@@ -49,7 +49,7 @@ On your development branch:
 
 ```bash
 # Navigate to project root
-cd MagesticAI
+cd OpenMagic AI
 
 # Bump version (choose one)
 node scripts/bump-version.js patch   # 1.0.0 -> 1.0.1 (bug fixes)

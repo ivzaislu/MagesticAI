@@ -2,7 +2,7 @@
 CLI Utilities
 ==============
 
-Shared utility functions for the Magestic AI CLI.
+Shared utility functions for the OpenMagic AI CLI.
 """
 
 import os
@@ -26,8 +26,9 @@ from ui import (
     muted,
 )
 
-# Configuration - uses shorthand that resolves via API Profile if configured
-DEFAULT_MODEL = "sonnet"  # Changed from "opus" (fix #433)
+# Configuration - OpenAI-first default; any provider-prefixed model string
+# works (openai:*, ollama:*, claude-* shorthands resolve via API Profile)
+DEFAULT_MODEL = "openai:gpt-4o-mini"
 
 
 def setup_environment() -> Path:
@@ -35,15 +36,15 @@ def setup_environment() -> Path:
     Set up the environment and return the script directory.
 
     Returns:
-        Path to the magestic-ai directory
+        Path to the openmagic-ai directory
     """
-    # Add magestic-ai directory to path for imports
+    # Add openmagic-ai directory to path for imports
     script_dir = Path(__file__).parent.parent.resolve()
     sys.path.insert(0, str(script_dir))
 
-    # Load .env file - check both magestic-ai/ and dev/magestic-ai/ locations
+    # Load .env file - check both openmagic-ai/ and dev/openmagic-ai/ locations
     env_file = script_dir / ".env"
-    dev_env_file = script_dir.parent / "dev" / "magestic-ai" / ".env"
+    dev_env_file = script_dir.parent / "dev" / "openmagic-ai" / ".env"
     if env_file.exists():
         load_dotenv(env_file)
     elif dev_env_file.exists():
@@ -80,11 +81,11 @@ def find_spec(project_dir: Path, spec_identifier: str) -> Path | None:
                     return spec_folder
 
     # Check worktree specs (for merge-preview, merge, review, discard operations)
-    worktree_base = project_dir / ".magestic-ai" / "worktrees" / "tasks"
+    worktree_base = project_dir / ".openmagic-ai" / "worktrees" / "tasks"
     if worktree_base.exists():
         # Try exact match in worktree
         worktree_spec = (
-            worktree_base / spec_identifier / ".magestic-ai" / "specs" / spec_identifier
+            worktree_base / spec_identifier / ".openmagic-ai" / "specs" / spec_identifier
         )
         if worktree_spec.exists() and (worktree_spec / "spec.md").exists():
             return worktree_spec
@@ -95,7 +96,7 @@ def find_spec(project_dir: Path, spec_identifier: str) -> Path | None:
                 spec_identifier + "-"
             ):
                 spec_in_worktree = (
-                    worktree_dir / ".magestic-ai" / "specs" / worktree_dir.name
+                    worktree_dir / ".openmagic-ai" / "specs" / worktree_dir.name
                 )
                 if (
                     spec_in_worktree.exists()
@@ -106,33 +107,50 @@ def find_spec(project_dir: Path, spec_identifier: str) -> Path | None:
     return None
 
 
-def validate_environment(spec_dir: Path) -> bool:
+def validate_environment(spec_dir: Path, model: str | None = None) -> bool:
     """
     Validate that the environment is set up correctly.
+
+    The Claude OAuth check only applies when the resolved model routes to
+    Claude.  OpenAI-compatible / Ollama / Codex / Gemini runs authenticate
+    with their own credentials and must not require a Claude token.
+
+    Args:
+        spec_dir: Spec directory to validate.
+        model: CLI model string; when omitted, the spec's configured
+            model (task_metadata.json / phase default) is resolved.
 
     Returns:
         True if valid, False otherwise (with error messages printed)
     """
     valid = True
 
-    # Check for OAuth token (API keys are not supported)
-    if not get_auth_token():
-        print("Error: No OAuth token found")
-        print("\nMagestic AI requires Claude Code OAuth authentication.")
-        print("Direct API keys (ANTHROPIC_API_KEY) are not supported.")
-        print("\nTo authenticate, run:")
-        print("  claude setup-token")
-        valid = False
-    else:
-        # Show which auth source is being used
-        source = get_auth_token_source()
-        if source:
-            print(f"Auth: {source}")
+    from phase_config import get_phase_model, infer_provider_from_model
 
-        # Show custom base URL if set
-        base_url = os.environ.get("ANTHROPIC_BASE_URL")
-        if base_url:
-            print(f"API Endpoint: {base_url}")
+    effective_model = model or get_phase_model(spec_dir, "coding", None)
+    provider = infer_provider_from_model(effective_model)
+
+    if provider == "claude":
+        # Claude path: OAuth token required (API keys are not supported)
+        if not get_auth_token():
+            print("Error: No OAuth token found")
+            print("\nOpenMagic AI requires Claude Code OAuth authentication.")
+            print("Direct API keys (ANTHROPIC_API_KEY) are not supported.")
+            print("\nTo authenticate, run:")
+            print("  claude setup-token")
+            valid = False
+        else:
+            # Show which auth source is being used
+            source = get_auth_token_source()
+            if source:
+                print(f"Auth: {source}")
+
+            # Show custom base URL if set
+            base_url = os.environ.get("ANTHROPIC_BASE_URL")
+            if base_url:
+                print(f"API Endpoint: {base_url}")
+    else:
+        print(f"Auth: not required (model routes to {provider} provider)")
 
     # Check for spec.md in spec directory
     spec_file = spec_dir / "spec.md"

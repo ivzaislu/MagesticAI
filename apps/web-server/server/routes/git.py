@@ -147,7 +147,7 @@ async def initialize_git(request: InitGitRequest):
                 "*.pyc\n"
                 ".venv/\n"
                 "venv/\n"
-                ".magestic-ai/\n"
+                ".openmagic-ai/\n"
                 "dist/\n"
                 "build/\n"
             )
@@ -196,19 +196,19 @@ async def clone_git_repo(request: CloneGitRequest):
     if not target.exists() or not target.is_dir():
         return {"success": False, "error": "Target folder does not exist"}
 
-    # The folder counts as empty when it contains nothing except `.magestic-ai/`,
+    # The folder counts as empty when it contains nothing except `.openmagic-ai/`,
     # which the app itself creates when registering the project.
-    extra = [p for p in target.iterdir() if p.name != ".magestic-ai"]
+    extra = [p for p in target.iterdir() if p.name != ".openmagic-ai"]
     if extra:
         return {"success": False, "error": "Target folder must be empty to clone into"}
 
-    # Move `.magestic-ai/` aside so `git clone <url> .` sees a fresh dir, then restore.
-    magestic_dir = target / ".magestic-ai"
+    # Move `.openmagic-ai/` aside so `git clone <url> .` sees a fresh dir, then restore.
+    openmagic_dir = target / ".openmagic-ai"
     backup: Path | None = None
-    if magestic_dir.exists():
-        temp_root = Path(tempfile.mkdtemp(prefix="magestic-clone-"))
-        backup = temp_root / ".magestic-ai"
-        shutil.move(str(magestic_dir), str(backup))
+    if openmagic_dir.exists():
+        temp_root = Path(tempfile.mkdtemp(prefix="openmagic-clone-"))
+        backup = temp_root / ".openmagic-ai"
+        shutil.move(str(openmagic_dir), str(backup))
 
     try:
         result = run_git_command(["clone", url, "."], path, timeout=300)
@@ -217,7 +217,7 @@ async def clone_git_repo(request: CloneGitRequest):
         return {"success": True}
     finally:
         if backup and backup.exists():
-            dest = target / ".magestic-ai"
+            dest = target / ".openmagic-ai"
             if not dest.exists():
                 shutil.move(str(backup), str(dest))
             # Clean up the temp parent dir if empty
@@ -887,7 +887,7 @@ updates_router = APIRouter()
 
 @updates_router.get("/source/check")
 async def check_source_update():
-    """Check for Magestic AI source updates."""
+    """Check for OpenMagic AI source updates."""
     return {
         "success": True,
         "data": {
@@ -901,9 +901,9 @@ async def check_source_update():
 @updates_router.post("/source/download")
 async def download_source_update():
     """
-    Download Magestic AI source update via git pull.
+    Download OpenMagic AI source update via git pull.
 
-    This endpoint updates the Magestic AI application source code by performing
+    This endpoint updates the OpenMagic AI application source code by performing
     a git pull from the configured remote repository.
 
     Returns:
@@ -917,10 +917,10 @@ async def download_source_update():
         - No remote configured
     """
     try:
-        # Get Magestic AI source directory (project root)
+        # Get OpenMagic AI source directory (project root)
         # From git.py: __file__.parent = routes/, .parent.parent = server/,
         # .parent.parent.parent = web-server/, .parent.parent.parent.parent = apps/,
-        # .parent.parent.parent.parent.parent = MagesticAI/ (project root)
+        # .parent.parent.parent.parent.parent = OpenMagic AI/ (project root)
         source_dir = Path(__file__).parent.parent.parent.parent.parent
         source_path = str(source_dir.resolve())
 
@@ -929,7 +929,7 @@ async def download_source_update():
         if not git_dir.exists():
             return {
                 "success": False,
-                "error": "Magestic AI source directory is not a git repository"
+                "error": "OpenMagic AI source directory is not a git repository"
             }
 
         # Check for uncommitted changes
@@ -990,7 +990,7 @@ async def download_source_update():
         if not updates_available:
             return {
                 "success": True,
-                "message": "Magestic AI is already up to date",
+                "message": "OpenMagic AI is already up to date",
                 "data": {
                     "updated": False,
                     "currentBranch": current_branch,
@@ -1025,7 +1025,7 @@ async def download_source_update():
 
         return {
             "success": True,
-            "message": f"Magestic AI updated successfully to commit {new_commit}",
+            "message": f"OpenMagic AI updated successfully to commit {new_commit}",
             "data": {
                 "updated": True,
                 "currentBranch": current_branch,
@@ -1038,13 +1038,13 @@ async def download_source_update():
     except Exception as e:
         return {
             "success": False,
-            "error": f"Failed to update Magestic AI source: {str(e)}"
+            "error": f"Failed to update OpenMagic AI source: {str(e)}"
         }
 
 
 @updates_router.get("/source/version")
 async def get_source_version():
-    """Get current Magestic AI source version."""
+    """Get current OpenMagic AI source version."""
     return {"success": True, "data": {"version": "1.0.0"}}
 
 
@@ -1254,8 +1254,8 @@ async def create_worktree(projectId: str, request: CreateWorktreeRequest):
     switching branches in your main repository.
 
     The worktree will be created in:
-    - Path: .magestic-ai/worktrees/tasks/{name}
-    - Branch: magestic-ai/tasks/{name} (if createBranch is true)
+    - Path: .openmagic-ai/worktrees/tasks/{name}
+    - Branch: openmagic-ai/tasks/{name} (if createBranch is true)
 
     Args:
         projectId: Project ID
@@ -1345,8 +1345,8 @@ async def create_worktree(projectId: str, request: CreateWorktreeRequest):
             return {"success": False, "error": "Failed to get current branch"}
         base_branch = current_branch_result["output"]
 
-    # Create worktree path: .magestic-ai/worktrees/tasks/{name}
-    worktrees_base = Path(project_path) / ".magestic-ai" / "worktrees" / "tasks"
+    # Create worktree path: .openmagic-ai/worktrees/tasks/{name}
+    worktrees_base = Path(project_path) / ".openmagic-ai" / "worktrees" / "tasks"
     worktree_path = worktrees_base / name
 
     # Check if worktree path already exists
@@ -1366,7 +1366,7 @@ async def create_worktree(projectId: str, request: CreateWorktreeRequest):
         }
 
     # Build git worktree add command
-    worktree_branch = f"magestic-ai/tasks/{name}" if request.createBranch else None
+    worktree_branch = f"openmagic-ai/tasks/{name}" if request.createBranch else None
 
     if request.createBranch:
         # Check if branch already exists

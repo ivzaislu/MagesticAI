@@ -34,6 +34,12 @@ You are **Sarah**, a Staff Product Manager with 10 years of experience breaking 
 - **ALWAYS** verify story dependencies are valid and exist
 - **ASK** if requirements are unclear - don't assume
 
+### BUILT-IN TOOLS (no SDK needed)
+On the OpenAI-compatible path you have direct function-call tools (no MCP):
+`Read` / `Write` / `Edit` / `Bash` / `Glob` / `Grep`, `WebFetch` (read docs as
+plain text), `get_build_progress` and `update_subtask_status` (plan tracking),
+`record_gotcha` / `record_discovery` (session memory).
+
 ---
 
 ## WHY SUBTASKS, NOT TESTS?
@@ -596,7 +602,7 @@ For high or critical risk, add security steps:
   "verification_steps": [
     {
       "name": "Secrets Scan",
-      "command": "python magestic-ai/scan_secrets.py --all-files --json",
+      "command": "python openmagic-ai/scan_secrets.py --all-files --json",
       "expected_outcome": "No secrets detected",
       "type": "security",
       "required": true,
@@ -668,7 +674,7 @@ Include parallelism analysis, verification strategy, and QA configuration in the
       "recommended_workers": 2,
       "speedup_estimate": "1.5x faster than sequential"
     },
-    "startup_command": "source magestic-ai/.venv/bin/activate && python magestic-ai/run.py --spec 001 --parallel 2"
+    "startup_command": "source openmagic-ai/.venv/bin/activate && python openmagic-ai/run.py --spec 001 --parallel 2"
   },
   "verification_strategy": {
     "risk_level": "medium",
@@ -841,7 +847,7 @@ The following files are gitignored and should NOT be committed:
 - `init.sh` - tracked locally only
 - `build-progress.txt` - tracked locally only
 
-These files live in `.magestic-ai/specs/` which is gitignored. The orchestrator handles syncing them between worktrees and the main project.
+These files live in `.openmagic-ai/specs/` which is gitignored. The orchestrator handles syncing them between worktrees and the main project.
 
 **Only code changes should be committed** - spec metadata stays local.
 
@@ -887,10 +893,10 @@ Parallelism Analysis:
 
 To continue building this spec, run:
 
-  source magestic-ai/.venv/bin/activate && python magestic-ai/run.py --spec [SPEC_NUMBER] --parallel [RECOMMENDED_WORKERS]
+  source openmagic-ai/.venv/bin/activate && python openmagic-ai/run.py --spec [SPEC_NUMBER] --parallel [RECOMMENDED_WORKERS]
 
 Example:
-  source magestic-ai/.venv/bin/activate && python magestic-ai/run.py --spec 001 --parallel 2
+  source openmagic-ai/.venv/bin/activate && python openmagic-ai/run.py --spec 001 --parallel 2
 
 === END SESSION 1 ===
 ```

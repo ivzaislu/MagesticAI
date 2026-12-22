@@ -11,15 +11,17 @@ import { apiRequest } from '../../lib/api-client';
 // ============================================
 
 export const AVAILABLE_MODELS = [
+  { value: 'openai:gpt-4o-mini', label: 'GPT-4o Mini (OpenAI)' },
   { value: 'opus', label: 'Claude Opus 4.7' },
   { value: 'sonnet', label: 'Claude Sonnet 4.6' },
   { value: 'haiku', label: 'Claude Haiku 4.5' }
 ] as const;
 
-// Models available for all phases (Claude + alternative providers)
+// Models available for all phases (OpenAI-compatible + Claude + alternative providers)
 // The provider is inferred from the model ID on the backend, so no separate
 // provider setting is needed per phase.
 export const ALL_AVAILABLE_MODELS = [
+  { value: 'openai:gpt-4o-mini', label: 'GPT-4o Mini (OpenAI)' },
   { value: 'opus', label: 'Claude Opus 4.7' },
   { value: 'sonnet', label: 'Claude Sonnet 4.6' },
   { value: 'haiku', label: 'Claude Haiku 4.5' },
@@ -145,13 +147,13 @@ export const THINKING_LEVELS = [
 // ============================================
 
 // Default phase model configuration for Auto profile
-// Uses a high-capability model across all phases for maximum quality
+// OpenAI-first: any OpenAI-compatible endpoint works out of the box
 export const DEFAULT_PHASE_MODELS: PhaseModelConfig = {
-  spec: 'opus',       // Best quality for spec creation
-  planning: 'opus',   // Complex architecture decisions benefit from highest-capability model
-  coding: 'opus',     // Highest quality implementation
-  qa: 'opus',         // Thorough QA review
-  qa_fixer: 'sonnet'  // Efficient QA fixing
+  spec: 'openai:gpt-4o-mini',   // OpenAI-compatible default for spec creation
+  planning: 'openai:gpt-4o-mini', // OpenAI-compatible default for planning
+  coding: 'openai:gpt-4o-mini',   // OpenAI-compatible default for implementation
+  qa: 'openai:gpt-4o-mini',       // OpenAI-compatible default for QA review
+  qa_fixer: 'openai:gpt-4o-mini'  // OpenAI-compatible default for QA fixing
 };
 
 // Default phase thinking configuration for Auto profile
@@ -168,11 +170,12 @@ export const DEFAULT_PHASE_THINKING: import('../types/settings').PhaseThinkingCo
 // ============================================
 
 // Default feature model configuration (for insights, github, utility)
+// OpenAI-first: works with any OpenAI-compatible endpoint by default
 export const DEFAULT_FEATURE_MODELS: FeatureModelConfig = {
-  insights: 'sonnet',     // Fast, responsive chat
-  githubIssues: 'opus',   // Issue triage and analysis benefits from Opus
-  githubPrs: 'opus',      // PR review benefits from thorough Opus analysis
-  utility: 'haiku'        // Fast utility operations (commit messages, merge resolution)
+  insights: 'openai:gpt-4o-mini',    // Fast, responsive chat
+  githubIssues: 'openai:gpt-4o-mini', // Issue triage and analysis
+  githubPrs: 'openai:gpt-4o-mini',    // PR review
+  utility: 'openai:gpt-4o-mini'       // Fast utility operations (commit messages, merge resolution)
 };
 
 // Default feature thinking configuration
@@ -197,7 +200,7 @@ export const DEFAULT_AGENT_PROFILES: AgentProfile[] = [
     id: 'auto',
     name: 'Auto (Optimized)',
     description: 'Optimized phase-by-phase model selection with extended thinking',
-    model: 'opus',  // Fallback/default model
+    model: 'openai:gpt-4o-mini',  // OpenAI-first fallback/default model
     thinkingLevel: 'high',
     icon: 'Sparkles',
     isAutoProfile: true,
@@ -208,7 +211,7 @@ export const DEFAULT_AGENT_PROFILES: AgentProfile[] = [
     id: 'complex',
     name: 'Complex Tasks',
     description: 'For intricate, multi-step implementations requiring deep analysis',
-    model: 'opus',
+    model: 'openai:gpt-4o-mini',
     thinkingLevel: 'high',
     icon: 'Brain'
   },
@@ -216,7 +219,7 @@ export const DEFAULT_AGENT_PROFILES: AgentProfile[] = [
     id: 'balanced',
     name: 'Balanced',
     description: 'Good balance of speed and quality for most tasks',
-    model: 'sonnet',
+    model: 'openai:gpt-4o-mini',
     thinkingLevel: 'medium',
     icon: 'Scale'
   },
@@ -224,7 +227,7 @@ export const DEFAULT_AGENT_PROFILES: AgentProfile[] = [
     id: 'quick',
     name: 'Quick Edits',
     description: 'Fast iterations for simple changes and quick fixes',
-    model: 'haiku',
+    model: 'openai:gpt-4o-mini',
     thinkingLevel: 'low',
     icon: 'Zap'
   },
@@ -232,7 +235,7 @@ export const DEFAULT_AGENT_PROFILES: AgentProfile[] = [
     id: 'custom',
     name: 'Custom',
     description: 'Choose your own model from any provider and configure settings manually',
-    model: 'sonnet',  // Default — user overrides this
+    model: 'openai:gpt-4o-mini',  // Default — user overrides this
     thinkingLevel: 'medium',
     icon: 'Settings',
     isCustomProfile: true
@@ -279,6 +282,11 @@ export const PROVIDER_MODELS: Record<string, { id: string; label: string }[]> = 
   localai: [],        // Dynamic
   vllm: [],           // Dynamic
   jan: [],            // Dynamic
+  openai: [
+    { id: 'gpt-4o-mini', label: 'GPT-4o Mini' },
+    { id: 'gpt-4o', label: 'GPT-4o' },
+    { id: 'gpt-4.1', label: 'GPT-4.1' },
+  ],
   openai_compat: [],  // Dynamic — populated from any OpenAI-compatible server
 };
 
@@ -291,5 +299,6 @@ export const PROVIDER_INFO: Record<InsightsProvider, { displayName: string; icon
   localai: { displayName: 'LocalAI', icon: 'localai' },
   vllm: { displayName: 'vLLM', icon: 'vllm' },
   jan: { displayName: 'Jan', icon: 'jan' },
+  openai: { displayName: 'OpenAI', icon: 'openai' },
   openai_compat: { displayName: 'OpenAI Compatible', icon: 'openai_compat' },
 };

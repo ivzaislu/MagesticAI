@@ -1,5 +1,5 @@
 """
-Configuration settings for MagesticAI Web Server.
+Configuration settings for OpenMagic AI Web Server.
 
 Settings are loaded from environment variables with sensible defaults.
 """
@@ -7,10 +7,17 @@ Settings are loaded from environment variables with sensible defaults.
 import secrets
 from pathlib import Path
 
+from dotenv import load_dotenv
 from pydantic import field_validator
-from pydantic_settings import BaseSettings
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from .paths import get_data_dir, get_data_file
+
+# Export apps/web-server/.env into os.environ so os.environ-based readers
+# (services, and backend subprocesses launched from here) see the same
+# configuration pydantic reads. Existing environment variables win.
+_ENV_FILE = Path(__file__).resolve().parent.parent / ".env"
+load_dotenv(_ENV_FILE)
 
 
 class Settings(BaseSettings):
@@ -71,9 +78,26 @@ class Settings(BaseSettings):
     # Task execution
     MAX_CONCURRENT_TASKS: int = 5
 
-    class Config:
-        env_file = ".env"
-        env_prefix = "APP_"
+    # LLM provider configuration (OpenAI-first). These keys are documented
+    # in .env.example WITHOUT the APP_ prefix: services read them from
+    # os.environ (populated from .env via load_dotenv above), and backend
+    # subprocesses inherit them. pydantic-settings does not map non-prefixed
+    # dotenv keys onto fields, hence extra="ignore" below; the fields are
+    # declared so APP_-prefixed env vars also populate the settings object.
+    OPENAI_COMPATIBLE_BASE_URL: str = ""
+    OPENAI_COMPATIBLE_API_KEY: str = ""
+    OPENAI_API_KEY: str = ""
+    DEFAULT_MODEL_ID: str = "openai:gpt-4o-mini"
+    FALLBACK_MODEL_ID: str = "openai:gpt-4o-mini"
+    CLARIFICATION_MODEL: str = "haiku"
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_prefix="APP_",
+        # .env documents non-prefixed provider keys (OPENAI_COMPATIBLE_*,
+        # DEFAULT_MODEL_ID, ...); ignore instead of forbidding extras.
+        extra="ignore",
+    )
 
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
@@ -122,7 +146,7 @@ class Settings(BaseSettings):
         token_file.chmod(0o600)  # Owner read/write only
 
         print(f"\n{'='*60}")
-        print("MagesticAI - First Run Setup")
+        print("OpenMagic AI - First Run Setup")
         print(f"{'='*60}")
         print(f"Generated API token: {token}")
         print(f"Token saved to: {token_file}")
@@ -135,7 +159,7 @@ class Settings(BaseSettings):
     def _get_or_generate_jwt_secret(self) -> str:
         """Get existing JWT secret or generate a new one.
 
-        The secret is persisted to ~/.magestic-ai/.jwt_secret so it
+        The secret is persisted to ~/.openmagic-ai/.jwt_secret so it
         survives server restarts, keeping existing tokens valid.
         """
         secret_file = get_data_file(".jwt_secret")
@@ -175,7 +199,7 @@ class Settings(BaseSettings):
         # Generate self-signed certificate if not exists
         if not cert_file.exists() or not key_file.exists():
             print(f"\n{'='*60}")
-            print("MagesticAI - SSL Setup")
+            print("OpenMagic AI - SSL Setup")
             print(f"{'='*60}")
             print("Generating self-signed SSL certificate...")
 
@@ -187,7 +211,7 @@ class Settings(BaseSettings):
                         "-out", str(cert_file),
                         "-days", "365",
                         "-nodes",
-                        "-subj", "/CN=localhost/O=MagesticAI/C=US"
+                        "-subj", "/CN=localhost/O=OpenMagic AI/C=US"
                     ],
                     check=True,
                     capture_output=True

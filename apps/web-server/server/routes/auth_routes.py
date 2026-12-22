@@ -160,6 +160,32 @@ async def get_current_user(
     result = await db.execute(select(User).where(User.id == user_id))
     user = result.scalar_one_or_none()
 
+    if user is None and user_id == "default":
+        # Legacy API token: TokenAuthMiddleware grants a synthetic
+        # {"id": "default"} identity, but the row is only pre-created
+        # when DISABLE_AUTH is on.  Provision it on first use so that
+        # user-scoped routes (LLM endpoints, profiles, ...) work with
+        # the legacy token instead of failing with 401.
+        from sqlalchemy.exc import IntegrityError
+
+        user = User(
+            id="default",
+            email="default@localhost",
+            name="Default User",
+            password_hash="legacy-token",
+            role="admin",
+            is_active=True,
+        )
+        db.add(user)
+        try:
+            await db.commit()
+        except IntegrityError:
+            # Lost a race with a concurrent request — use the winner's row.
+            await db.rollback()
+            result = await db.execute(select(User).where(User.id == user_id))
+            user = result.scalar_one_or_none()
+        logger.info("Provisioned 'default' user row for legacy API token")
+
     if user is None or not user.is_active:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,

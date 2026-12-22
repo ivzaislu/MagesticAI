@@ -40,6 +40,7 @@ async def run_qa_agent_session(
     max_iterations: int,
     verbose: bool = False,
     previous_error: dict | None = None,
+    model: str | None = None,
 ) -> tuple[str, str]:
     """
     Run a QA reviewer agent session.
@@ -52,6 +53,10 @@ async def run_qa_agent_session(
         max_iterations: Maximum number of QA iterations
         verbose: Whether to show detailed output
         previous_error: Error context from previous iteration for self-correction
+        model: Model string backing ``client`` (e.g.
+            ``"openai-compatible:Strata:qwen3"``).  Used to build a matching
+            tool-capable fallback provider when the text-only QA provider
+            cannot write files itself.
 
     Returns:
         (status, response_text) where status is:
@@ -384,7 +389,8 @@ This is attempt {previous_error.get("consecutive_errors", 1) + 1}. If you fail t
                     response_length=len(response_text),
                 )
                 fallback_result = await _run_tool_fallback(
-                    response_text, spec_dir, project_dir, qa_session, task_logger
+                    response_text, spec_dir, project_dir, qa_session, task_logger,
+                    model=model,
                 )
                 if fallback_result is not None:
                     fb_status, fb_text = fallback_result
@@ -431,19 +437,86 @@ This is attempt {previous_error.get("consecutive_errors", 1) + 1}. If you fail t
 # =============================================================================
 
 
+def _create_model_agentic_fallback(model: str | None, project_dir: Path):
+    """Build an agentic provider matching the QA model string.
+
+    Needed for setups without Claude/Codex/Gemini CLIs (e.g. a local
+    OpenAI-compatible server like Strata): the text-only QA provider cannot
+    write files, so the file update is delegated to the agentic variant of
+    the *same* provider — which speaks the same tool-calling protocol and
+    has the same connection details (base_url/api_key from saved
+    ``llm_endpoints`` or env vars).
+
+    Args:
+        model: Model string such as ``"openai-compatible:Strata:qwen3"`` or
+            ``"ollama:llama3.2"``.  ``None`` disables this fallback.
+        project_dir: Project root (security boundary for tool execution).
+
+    Returns:
+        A ``BaseLLMProvider`` instance (agentic, not yet entered), or None
+        when the model is absent, not agentic-capable, or construction fails.
+    """
+    if not model:
+        return None
+
+    # Lazy imports: phase_config pulls in heavier config machinery and
+    # reviewer.py is imported early in the agent boot sequence.
+    try:
+        from phase_config import get_provider_extra_kwargs, infer_provider_from_model
+        from phase_config import strip_provider_prefix
+        from providers.factory import get_provider
+    except Exception as exc:  # pragma: no cover - defensive
+        debug_error("qa_reviewer", f"Model-agentic fallback unavailable: {exc}")
+        return None
+
+    try:
+        provider_name = infer_provider_from_model(model)
+    except Exception:
+        return None
+
+    if provider_name not in ("openai-compatible", "ollama"):
+        # Claude/Codex/Gemini are handled by the CLI fallback chain.
+        return None
+
+    try:
+        if provider_name == "openai-compatible":
+            extra = get_provider_extra_kwargs("openai-compatible", model)
+        else:
+            # OllamaAgenticProvider takes the bare model tag.
+            extra = {"model": strip_provider_prefix(model)}
+        fallback = get_provider(
+            provider_name, phase="coding", working_dir=project_dir, **extra
+        )
+        debug_success(
+            "qa_reviewer",
+            "Using agentic provider matching QA model as tool fallback",
+            provider=provider_name,
+        )
+        return fallback
+    except Exception as exc:
+        debug_error(
+            "qa_reviewer",
+            f"Failed to build agentic fallback for {model!r}: {exc}",
+        )
+        return None
+
+
 async def _run_tool_fallback(
     qa_analysis: str,
     spec_dir: Path,
     project_dir: Path,
     qa_session: int,
     task_logger,
+    model: str | None = None,
 ) -> tuple[str, str] | None:
     """Use a tool-capable provider to write qa_signoff based on text analysis.
 
-    When a text-only provider (Ollama) returns QA analysis text but cannot
-    update implementation_plan.json (no tool use), this function delegates
-    the file update to the first available tool-capable provider
-    (Claude → Codex → Gemini).
+    When a text-only provider (Ollama, OpenAI-compatible) returns QA analysis
+    text but cannot update implementation_plan.json (no tool use), this
+    function delegates the file update to a tool-capable provider:
+    first the CLI chain (Claude → Codex → Gemini), then — for setups without
+    any of those CLIs (e.g. Strata-only) — an agentic provider matching the
+    QA model string (OpenAI-compatible / Ollama).
 
     Args:
         qa_analysis: The QA analysis text from the text-only provider.
@@ -451,6 +524,8 @@ async def _run_tool_fallback(
         project_dir: Project root directory.
         qa_session: Current QA iteration number.
         task_logger: Task logger for progress tracking.
+        model: Model string backing the original QA provider; used to build
+            a matching agentic fallback when no CLI provider is installed.
 
     Returns:
         (status, response_text) if the fallback succeeded, or None if no
@@ -461,6 +536,8 @@ async def _run_tool_fallback(
         exclude="ollama",
         working_dir=project_dir,
     )
+    if fallback is None:
+        fallback = _create_model_agentic_fallback(model, project_dir)
     if fallback is None:
         debug_error(
             "qa_reviewer",

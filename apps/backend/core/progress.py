@@ -244,7 +244,7 @@ def print_build_complete_banner(spec_dir: Path) -> None:
         "All subtasks have been implemented successfully.",
         "",
         muted("Next steps:"),
-        f"  1. Review the {highlight('magestic-ai/*')} branch",
+        f"  1. Review the {highlight('openmagic-ai/*')} branch",
         "  2. Run manual tests",
         "  3. Create a PR and merge to main",
     ]
@@ -439,9 +439,13 @@ def get_next_subtask(spec_dir: Path) -> dict | None:
             if not deps_satisfied:
                 continue
 
-            # Find first pending subtask in this phase
+            # Find first pending subtask in this phase.
+            # Missing status = never worked on = pending (LLM-written quick
+            # plans sometimes omit the status field entirely; treating them
+            # as anything but pending made get_next_subtask return None and
+            # the coder exited instantly with "No pending subtasks found").
             for subtask in phase.get("subtasks", []):
-                if subtask.get("status") == "pending":
+                if subtask.get("status", "pending") == "pending":
                     return {
                         "phase_id": phase_id,
                         "phase_name": phase.get("name"),

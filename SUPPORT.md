@@ -18,7 +18,7 @@ A quick map of where to go for what.
 1. **Search existing issues + discussions first.** Most problems are already known.
 2. **Check `CHANGELOG.md`** — your issue may be fixed in a newer release.
 3. **Reproduce on the latest `main`** when possible.
-4. Include: OS, browser (for UI bugs), exact MagesticAI version (`package.json` / `git rev-parse HEAD`), and the smallest steps to reproduce.
+4. Include: OS, browser (for UI bugs), exact OpenMagic AI version (`package.json` / `git rev-parse HEAD`), and the smallest steps to reproduce.
 
 ## Response times
 

@@ -60,7 +60,9 @@ class Subtask(BaseModel):
     id: str
     title: str
     description: str | None = None
-    status: Literal["pending", "in_progress", "completed", "failed"] = "pending"
+    # Backend SubtaskStatus enum (implementation_plan/enums.py): pending,
+    # in_progress, completed, blocked, failed. Keep in sync with it.
+    status: Literal["pending", "in_progress", "completed", "blocked", "failed"] = "pending"
     files: list[str] = Field(default_factory=list)  # Files affected by this subtask
     verification: SubtaskVerification | None = None  # How to verify completion
 
@@ -223,7 +225,7 @@ class ClarificationAnswersRequest(BaseModel):
 
 def get_spec_dirs(project_path: Path) -> list[Path]:
     """Get all spec directories in a project."""
-    specs_dir = project_path / ".magestic-ai" / "specs"
+    specs_dir = project_path / ".openmagic-ai" / "specs"
     if not specs_dir.exists():
         return []
     return sorted([d for d in specs_dir.iterdir() if d.is_dir()])
@@ -232,10 +234,10 @@ def get_spec_dirs(project_path: Path) -> list[Path]:
 def get_next_spec_id(project_path: Path, title: str) -> str:
     """Generate the next spec ID (e.g., '003-feature-name').
 
-    Uses a counter file (.magestic-ai/specs/.counter) to ensure IDs
+    Uses a counter file (.openmagic-ai/specs/.counter) to ensure IDs
     never get reused after deletion.
     """
-    specs_dir = project_path / ".magestic-ai" / "specs"
+    specs_dir = project_path / ".openmagic-ai" / "specs"
     counter_file = specs_dir / ".counter"
 
     # Read persisted counter (highest ID ever assigned)
@@ -275,15 +277,15 @@ def get_next_spec_id(project_path: Path, title: str) -> str:
 def get_worktree_spec_dir(project_path: Path, spec_id: str) -> Path | None:
     """Get the worktree spec directory if it exists.
 
-    Worktree layout: .magestic-ai/worktrees/tasks/{spec_id}/.magestic-ai/specs/{spec_id}/
+    Worktree layout: .openmagic-ai/worktrees/tasks/{spec_id}/.openmagic-ai/specs/{spec_id}/
     """
     worktree_spec_dir = (
         project_path
-        / ".magestic-ai"
+        / ".openmagic-ai"
         / "worktrees"
         / "tasks"
         / spec_id
-        / ".magestic-ai"
+        / ".openmagic-ai"
         / "specs"
         / spec_id
     )
@@ -297,7 +299,7 @@ def sync_worktree_to_main_spec(project_path: Path, spec_id: str) -> bool:
 
     Returns True if sync was performed, False otherwise.
     """
-    main_spec_dir = project_path / ".magestic-ai" / "specs" / spec_id
+    main_spec_dir = project_path / ".openmagic-ai" / "specs" / spec_id
     worktree_spec_dir = get_worktree_spec_dir(project_path, spec_id)
 
     if not worktree_spec_dir:
@@ -386,7 +388,7 @@ def get_plan_with_worktree_sync(project_path: Path, spec_id: str) -> tuple[dict,
     sync_worktree_to_main_spec(project_path, spec_id)
 
     # Read from main spec (now potentially updated)
-    main_spec_dir = project_path / ".magestic-ai" / "specs" / spec_id
+    main_spec_dir = project_path / ".openmagic-ai" / "specs" / spec_id
     plan_file = main_spec_dir / "implementation_plan.json"
 
     plan = {}
@@ -583,7 +585,13 @@ def load_spec_metadata(spec_dir: Path) -> dict:
                         id=st.get("id", str(i)),
                         title=st.get("title") or st.get("description", f"Subtask {i+1}")[:80],
                         description=st.get("description") or st.get("notes"),
-                        status=st.get("status", "pending"),
+                        # Defensive: never 500 on an unexpected status value
+                        # (the backend may add new SubtaskStatus members).
+                        status=st.get("status", "pending")
+                        if st.get("status") in (
+                            "pending", "in_progress", "completed", "blocked", "failed"
+                        )
+                        else "pending",
                         files=files,
                         verification=verification,
                     ))
@@ -594,7 +602,7 @@ def load_spec_metadata(spec_dir: Path) -> dict:
     worktree_marker = spec_dir / ".worktree_path"
     if worktree_marker.exists():
         metadata["worktree_path"] = worktree_marker.read_text().strip()
-        metadata["branch_name"] = f"magestic-ai/{spec_dir.name}"
+        metadata["branch_name"] = f"openmagic-ai/{spec_dir.name}"
 
     # Load task metadata from requirements.json
     requirements_file = spec_dir / "requirements.json"
@@ -717,8 +725,8 @@ def get_execution_progress(spec_dir: Path, subtasks: list) -> dict | None:
     Returns ExecutionProgress dict or None if not available.
     """
     # Also check worktree for task_logs.json
-    project_path = spec_dir.parent.parent  # .magestic-ai/specs -> project root
-    worktree_spec_dir = project_path / "worktrees" / "tasks" / spec_dir.name / ".magestic-ai" / "specs" / spec_dir.name
+    project_path = spec_dir.parent.parent  # .openmagic-ai/specs -> project root
+    worktree_spec_dir = project_path / "worktrees" / "tasks" / spec_dir.name / ".openmagic-ai" / "specs" / spec_dir.name
 
     task_logs_file = None
     for check_dir in [worktree_spec_dir, spec_dir]:
@@ -850,7 +858,7 @@ def task_to_dict(task: Task) -> dict:
         projects = load_projects()
         if task.project_id in projects:
             project_path = Path(projects[task.project_id]["path"])
-            spec_dir = project_path / ".magestic-ai" / "specs" / task.spec_id
+            spec_dir = project_path / ".openmagic-ai" / "specs" / task.spec_id
             if spec_dir.exists():
                 specs_path = str(spec_dir)  # Store path for frontend Files tab
                 execution_progress = get_execution_progress(spec_dir, task.subtasks)
@@ -975,7 +983,7 @@ async def get_task(task_id: str):
         )
 
     project_path = Path(projects[project_id]["path"])
-    spec_dir = project_path / ".magestic-ai" / "specs" / spec_id
+    spec_dir = project_path / ".openmagic-ai" / "specs" / spec_id
 
     if not spec_dir.exists():
         raise HTTPException(
@@ -1000,8 +1008,8 @@ async def create_task(task: TaskCreate):
 
     project_path = Path(projects[task.project_id]["path"])
 
-    # Ensure .magestic-ai/specs exists
-    specs_dir = project_path / ".magestic-ai" / "specs"
+    # Ensure .openmagic-ai/specs exists
+    specs_dir = project_path / ".openmagic-ai" / "specs"
     specs_dir.mkdir(parents=True, exist_ok=True)
 
     # Generate spec ID and create directory
@@ -1022,7 +1030,7 @@ async def create_task(task: TaskCreate):
 
 ## Notes
 
-Created via Magestic AI Web UI
+Created via OpenMagic AI Web UI
 """
     (spec_dir / "spec.md").write_text(spec_content)
 
@@ -1071,7 +1079,7 @@ def _resolve_task(task_id: str) -> tuple[str, str, Path, Path]:
         raise HTTPException(status_code=404, detail="Project not found")
 
     project_path = Path(projects[project_id]["path"])
-    spec_dir = project_path / ".magestic-ai" / "specs" / spec_id
+    spec_dir = project_path / ".openmagic-ai" / "specs" / spec_id
 
     if not spec_dir.exists():
         raise HTTPException(status_code=404, detail="Task spec not found")
@@ -1141,40 +1149,6 @@ async def submit_clarification_answers(task_id: str, request: ClarificationAnswe
     return spec_to_task(project_id, spec_dir)
 
 
-def _try_close_github_issue(project_path: Path, spec_dir: Path) -> None:
-    """Try to close a linked GitHub issue. Logs but doesn't raise on failure."""
-    try:
-        req_file = spec_dir / "requirements.json"
-        if not req_file.exists():
-            return
-        reqs = json.loads(req_file.read_text())
-        # Check metadata.githubIssueNumber (set by task creation from issue)
-        issue_number = None
-        if isinstance(reqs.get("metadata"), dict):
-            issue_number = reqs["metadata"].get("githubIssueNumber")
-        # Also check githubIssue.number (set by import endpoint)
-        if not issue_number and isinstance(reqs.get("githubIssue"), dict):
-            issue_number = reqs["githubIssue"].get("number")
-        if not issue_number:
-            return
-        from .github import run_gh_command
-        result = run_gh_command(
-            ["issue", "close", str(issue_number)],
-            cwd=str(project_path),
-        )
-        if result["success"]:
-            import logging
-            logging.getLogger(__name__).info(f"Auto-closed GitHub issue #{issue_number}")
-        else:
-            import logging
-            logging.getLogger(__name__).warning(
-                f"Failed to auto-close GitHub issue #{issue_number}: {result.get('error', 'unknown')}"
-            )
-    except Exception as e:
-        import logging
-        logging.getLogger(__name__).warning(f"Error auto-closing GitHub issue: {e}")
-
-
 class TaskStatusUpdate(BaseModel):
     """Model for updating only task status (for kanban)."""
 
@@ -1201,7 +1175,7 @@ async def update_task_status(task_id: str, update: TaskStatusUpdate):
         )
 
     project_path = Path(projects[project_id]["path"])
-    spec_dir = project_path / ".magestic-ai" / "specs" / spec_id
+    spec_dir = project_path / ".openmagic-ai" / "specs" / spec_id
 
     if not spec_dir.exists():
         raise HTTPException(
@@ -1225,9 +1199,10 @@ async def update_task_status(task_id: str, update: TaskStatusUpdate):
     plan["status"] = update.status
     plan_file.write_text(json.dumps(plan, indent=2))
 
-    # Auto-close linked GitHub issue when task is marked done
-    if update.status == "done":
-        _try_close_github_issue(project_path, spec_dir)
+    # NOTE: linked GitHub issues are NOT auto-closed here anymore.
+    # Closing happens in the Ship flow (POST /api/tasks/{id}/ship), which
+    # first posts an LLM summary comment on the issue, then closes it.
+    # "done" only means the build finished — the user approves via Ship.
 
     return spec_to_task(project_id, spec_dir)
 
@@ -1252,7 +1227,7 @@ async def update_task(task_id: str, update: TaskUpdate):
         )
 
     project_path = Path(projects[project_id]["path"])
-    spec_dir = project_path / ".magestic-ai" / "specs" / spec_id
+    spec_dir = project_path / ".openmagic-ai" / "specs" / spec_id
 
     if not spec_dir.exists():
         raise HTTPException(
@@ -1384,7 +1359,7 @@ async def delete_task(task_id: str):
         )
 
     project_path = Path(projects[project_id]["path"])
-    spec_dir = project_path / ".magestic-ai" / "specs" / spec_id
+    spec_dir = project_path / ".openmagic-ai" / "specs" / spec_id
 
     if not spec_dir.exists():
         raise HTTPException(
@@ -1427,7 +1402,7 @@ async def approve_plan(task_id: str, request: ApprovePlanRequest = ApprovePlanRe
         )
 
     project_path = Path(projects[project_id]["path"])
-    spec_dir = project_path / ".magestic-ai" / "specs" / spec_id
+    spec_dir = project_path / ".openmagic-ai" / "specs" / spec_id
 
     if not spec_dir.exists():
         raise HTTPException(
@@ -1443,11 +1418,11 @@ async def approve_plan(task_id: str, request: ApprovePlanRequest = ApprovePlanRe
 
     from review import ReviewState
 
-    # Approve the plan
-    review_state = ReviewState.load(spec_dir)
-    review_state.approve(spec_dir, approved_by="web_user")
-
-    # Update implementation_plan.json status back to in_progress
+    # Update implementation_plan.json status back to in_progress FIRST,
+    # BEFORE computing the approval hash: ReviewState.approve() snapshots
+    # hashes of spec.md + implementation_plan.json, and a later rewrite of
+    # the plan file would invalidate the approval (is_approval_valid() would
+    # fail forever and run.py would block every continuation round).
     plan_file = spec_dir / "implementation_plan.json"
     plan_updated = False
     if plan_file.exists():
@@ -1472,6 +1447,10 @@ async def approve_plan(task_id: str, request: ApprovePlanRequest = ApprovePlanRe
     else:
         import logging
         logging.getLogger(__name__).warning(f"[ApprovePlan] Plan file does not exist: {plan_file}")
+
+    # Approve the plan (hash is computed against the final plan file contents)
+    review_state = ReviewState.load(spec_dir)
+    review_state.approve(spec_dir, approved_by="web_user")
 
     # Emit status change via WebSocket
     from ..websockets.events import emit_task_status
@@ -1554,7 +1533,7 @@ async def get_plan_html(task_id: str):
         )
 
     project_path = Path(projects[project_id]["path"])
-    spec_dir = project_path / ".magestic-ai" / "specs" / spec_id
+    spec_dir = project_path / ".openmagic-ai" / "specs" / spec_id
 
     if not spec_dir.exists():
         raise HTTPException(
@@ -1623,8 +1602,8 @@ async def get_task_logs(task_id: str):
     project_path = Path(projects[project_id]["path"])
     logger.info(f"[GetTaskLogs] project_path: {project_path}")
 
-    spec_dir = project_path / ".magestic-ai" / "specs" / spec_id
-    worktree_spec_dir = project_path / ".magestic-ai" / "worktrees" / "tasks" / spec_id / ".magestic-ai" / "specs" / spec_id
+    spec_dir = project_path / ".openmagic-ai" / "specs" / spec_id
+    worktree_spec_dir = project_path / ".openmagic-ai" / "worktrees" / "tasks" / spec_id / ".openmagic-ai" / "specs" / spec_id
 
     logger.info(f"[GetTaskLogs] Checking spec_dir: {spec_dir}")
     logger.info(f"[GetTaskLogs] Checking worktree_spec_dir: {worktree_spec_dir}")
@@ -1776,7 +1755,7 @@ async def get_worktree_merge_preview(task_id: str):
         else:
             project_path = Path(project.get("path", ""))
 
-        spec_dir = project_path / ".magestic-ai" / "specs" / task_id
+        spec_dir = project_path / ".openmagic-ai" / "specs" / task_id
 
         if spec_dir.exists():
             # Found the task
@@ -1788,7 +1767,7 @@ async def get_worktree_merge_preview(task_id: str):
         return {"success": False, "error": f"Task {task_id} not found"}
 
     # Find the worktree
-    worktree_path = project_path / ".magestic-ai" / "worktrees" / "tasks" / task_id
+    worktree_path = project_path / ".openmagic-ai" / "worktrees" / "tasks" / task_id
 
     if not worktree_path.exists():
         return {"success": False, "error": "No worktree found for this task"}
@@ -2120,8 +2099,8 @@ async def resolve_worktree_conflicts(task_id: str, options: ConflictResolveOptio
     else:
         return {"success": False, "error": "Task ID must include project ID (format: project_id:spec_id)"}
 
-    spec_dir = project_path / ".magestic-ai" / "specs" / spec_id
-    worktree_path = project_path / ".magestic-ai" / "worktrees" / "tasks" / spec_id
+    spec_dir = project_path / ".openmagic-ai" / "specs" / spec_id
+    worktree_path = project_path / ".openmagic-ai" / "worktrees" / "tasks" / spec_id
 
     if not spec_dir.exists():
         return {"success": False, "error": f"Task {task_id} not found"}
@@ -2398,10 +2377,10 @@ async def resolve_uncommitted_conflicts(task_id: str):
         else:
             project_path = Path(project.get("path", ""))
 
-        spec_dir = project_path / ".magestic-ai" / "specs" / task_id
+        spec_dir = project_path / ".openmagic-ai" / "specs" / task_id
 
         if spec_dir.exists():
-            worktree_path = project_path / ".magestic-ai" / "worktrees" / "tasks" / task_id
+            worktree_path = project_path / ".openmagic-ai" / "worktrees" / "tasks" / task_id
             break
     else:
         return {"success": False, "error": f"Task {task_id} not found"}
@@ -2469,7 +2448,7 @@ async def resolve_uncommitted_conflicts(task_id: str):
         return {"success": True, "data": {"message": "No conflicting files found", "resolved": []}}
 
     # Stash uncommitted changes (include untracked files)
-    stash_message = f"magestic-ai-temp-{task_id}"
+    stash_message = f"openmagic-ai-temp-{task_id}"
     stash_created = False
     try:
         # First try with --include-untracked to catch new files
@@ -2661,10 +2640,10 @@ async def resolve_git_merge_conflicts(task_id: str):
         else:
             project_path = Path(project.get("path", ""))
 
-        spec_dir = project_path / ".magestic-ai" / "specs" / task_id
+        spec_dir = project_path / ".openmagic-ai" / "specs" / task_id
 
         if spec_dir.exists():
-            worktree_path = project_path / ".magestic-ai" / "worktrees" / "tasks" / task_id
+            worktree_path = project_path / ".openmagic-ai" / "worktrees" / "tasks" / task_id
             break
     else:
         return {"success": False, "error": f"Task {task_id} not found"}
@@ -2935,11 +2914,11 @@ async def abort_worktree_merge(task_id: str):
     else:
         return {"success": False, "error": "Task ID must include project ID (format: project_id:spec_id)"}
 
-    spec_dir = project_path / ".magestic-ai" / "specs" / spec_id
+    spec_dir = project_path / ".openmagic-ai" / "specs" / spec_id
     if not spec_dir.exists():
         return {"success": False, "error": f"Task {task_id} not found"}
 
-    worktree_path = project_path / ".magestic-ai" / "worktrees" / "tasks" / spec_id
+    worktree_path = project_path / ".openmagic-ai" / "worktrees" / "tasks" / spec_id
 
     aborted_locations = []
     errors = []
@@ -3059,12 +3038,12 @@ async def create_pr_from_task(task_id: str, options: CreatePRFromTaskOptions = N
     else:
         return {"success": False, "error": "Task ID must include project ID (format: project_id:spec_id)"}
 
-    spec_dir = project_path / ".magestic-ai" / "specs" / spec_id
+    spec_dir = project_path / ".openmagic-ai" / "specs" / spec_id
     if not spec_dir.exists():
         return {"success": False, "error": f"Task {task_id} not found"}
 
     # Find the worktree
-    worktree_path = project_path / ".magestic-ai" / "worktrees" / "tasks" / spec_id
+    worktree_path = project_path / ".openmagic-ai" / "worktrees" / "tasks" / spec_id
 
     if not worktree_path.exists():
         return {"success": False, "error": "No worktree found for this task"}
@@ -3111,7 +3090,7 @@ async def create_pr_from_task(task_id: str, options: CreatePRFromTaskOptions = N
     stashed = False
     try:
         stash_result = subprocess.run(
-            ["git", "stash", "push", "-m", "magestic-ai-pre-rebase"],
+            ["git", "stash", "push", "-m", "openmagic-ai-pre-rebase"],
             cwd=worktree_path,
             capture_output=True, text=True, timeout=10
         )
@@ -3173,32 +3152,35 @@ async def create_pr_from_task(task_id: str, options: CreatePRFromTaskOptions = N
     except Exception as e:
         return {"success": False, "error": f"Failed to push branch: {e}"}
 
-    # Load task title/description for PR defaults
-    pr_title = options.title
-    pr_body = options.body
+    # Load task title/description for PR defaults, and check for a linked
+    # GitHub issue so the PR body carries a "Fixes #N" closing reference.
+    req_file = spec_dir / "requirements.json"
+    spec_file = spec_dir / "spec.md"
+    reqs: dict = {}
+    if req_file.exists():
+        try:
+            reqs = json.loads(req_file.read_text())
+        except json.JSONDecodeError:
+            reqs = {}
 
-    if not pr_title or not pr_body:
-        # Try requirements.json first
-        req_file = spec_dir / "requirements.json"
-        spec_file = spec_dir / "spec.md"
+    pr_title = options.title or reqs.get("title") or reqs.get("taskTitle") or task_id
+    pr_body = options.body or reqs.get("description") or reqs.get("taskDescription") or ""
+    if not pr_body and spec_file.exists():
+        try:
+            pr_body = spec_file.read_text()[:2000]
+        except Exception:
+            pr_body = ""
 
-        if req_file.exists():
-            try:
-                reqs = json.loads(req_file.read_text())
-                if not pr_title:
-                    pr_title = reqs.get("title") or reqs.get("taskTitle") or task_id
-                if not pr_body:
-                    pr_body = reqs.get("description") or reqs.get("taskDescription") or ""
-            except (json.JSONDecodeError, KeyError):
-                pass
-
-        if not pr_title:
-            pr_title = task_id
-        if not pr_body and spec_file.exists():
-            try:
-                pr_body = spec_file.read_text()[:2000]
-            except Exception:
-                pr_body = ""
+    # Phase 1 of the Issue→PR→Ship flow: link the PR to the GitHub issue it
+    # fixes.  "Fixes #N" makes GitHub close the issue on merge (safety net);
+    # Ship also posts a summary comment and closes explicitly.
+    issue_number = None
+    if isinstance(reqs.get("metadata"), dict):
+        issue_number = reqs["metadata"].get("githubIssueNumber")
+    if issue_number is None and isinstance(reqs.get("githubIssue"), dict):
+        issue_number = reqs["githubIssue"].get("number")
+    if issue_number and f"Fixes #{issue_number}" not in (pr_body or ""):
+        pr_body = f"{pr_body}\n\nFixes #{issue_number}".strip()
 
     # Create the PR using gh CLI
     from .github import run_gh_command
@@ -3249,6 +3231,18 @@ async def create_pr_from_task(task_id: str, options: CreatePRFromTaskOptions = N
         if match:
             pr_number = int(match.group(1))
 
+    # Persist the PR linkage in requirements.json metadata so the Ship flow
+    # can reuse this PR instead of creating duplicates on repeat ships.
+    if pr_number and req_file.exists():
+        try:
+            reqs = json.loads(req_file.read_text())
+            metadata = reqs.setdefault("metadata", {})
+            metadata["githubPrNumber"] = pr_number
+            metadata["githubPrUrl"] = pr_url
+            req_file.write_text(json.dumps(reqs, indent=2))
+        except (json.JSONDecodeError, OSError) as e:
+            logger.warning(f"Could not persist PR linkage to requirements.json: {e}")
+
     return {
         "success": True,
         "data": {
@@ -3257,6 +3251,360 @@ async def create_pr_from_task(task_id: str, options: CreatePRFromTaskOptions = N
             "branch": worktree_branch,
             "baseBranch": base_branch,
         }
+    }
+
+
+@router.post("/{task_id}/ship")
+async def ship_task(task_id: str):
+    """
+    Ship a task (Issue -> PR -> Ship approval flow).
+
+    1. Ensure a PR exists: reuse the linked PR from metadata when it is
+       still OPEN, otherwise create one (push + gh pr create, body carries
+       "Fixes #N" for the linked issue).
+    2. Post a summary comment on the linked GitHub issue (LLM-generated via
+       the provider factory, template fallback).
+    3. Close the linked GitHub issue.
+
+    The PR itself stays OPEN — merging into the base branch is done
+    manually on GitHub.  Repeat ships are idempotent: no duplicate PRs or
+    issue comments while the PR is open.
+    """
+    if ":" not in task_id:
+        return {"success": False, "error": "Task ID must include project ID (format: project_id:spec_id)"}
+
+    project_id, spec_id = task_id.split(":", 1)
+    projects_file = get_data_file("projects.json")
+    if not projects_file.exists():
+        return {"success": False, "error": "Projects file not found"}
+
+    projects_data = json.loads(projects_file.read_text())
+
+    project = None
+    if isinstance(projects_data, dict):
+        project = projects_data.get(project_id)
+    else:
+        for p in projects_data:
+            if isinstance(p, dict) and p.get("id") == project_id:
+                project = p
+                break
+    if not project:
+        return {"success": False, "error": f"Project not found: {project_id}"}
+
+    project_path = Path(project["path"])
+    spec_dir = project_path / ".openmagic-ai" / "specs" / spec_id
+    if not spec_dir.exists():
+        return {"success": False, "error": f"Task {task_id} not found"}
+
+    req_file = spec_dir / "requirements.json"
+    reqs: dict = {}
+    if req_file.exists():
+        try:
+            reqs = json.loads(req_file.read_text())
+        except json.JSONDecodeError:
+            reqs = {}
+
+    metadata = reqs.get("metadata") if isinstance(reqs.get("metadata"), dict) else {}
+
+    # --- linked GitHub issue (metadata.githubIssueNumber or githubIssue.number)
+    issue_number = metadata.get("githubIssueNumber")
+    if issue_number is None and isinstance(reqs.get("githubIssue"), dict):
+        issue_number = reqs["githubIssue"].get("number")
+
+    from .github import run_gh_command
+
+    # --- 1. PR: reuse an OPEN linked PR, otherwise create a fresh one ---
+    pr_url = metadata.get("githubPrUrl")
+    pr_number = metadata.get("githubPrNumber")
+    reused = False
+    if pr_number:
+        view = run_gh_command(
+            ["pr", "view", str(pr_number), "--json", "state,url"],
+            cwd=str(project_path),
+        )
+        if view["success"]:
+            try:
+                view_data = json.loads(view["output"])
+                state = view_data.get("state")
+                if state == "OPEN":
+                    pr_url = view_data.get("url") or pr_url
+                    reused = True
+                elif state in ("MERGED", "CLOSED"):
+                    # Previous PR already dealt with — allow a fresh ship
+                    pr_number = None
+                    pr_url = None
+            except json.JSONDecodeError:
+                pass
+
+    if pr_number is None:
+        # Without a worktree there is no branch to push and no PR to create.
+        # This happens when the task's changes were already merged or the
+        # worktree was removed — say so plainly instead of a cryptic error.
+        worktree_path = project_path / ".openmagic-ai" / "worktrees" / "tasks" / spec_id
+        if not worktree_path.exists():
+            return {
+                "success": False,
+                "error": "Nothing to ship: no worktree found for this task. "
+                         "Its changes may already be merged, or the worktree "
+                         "was removed after completion.",
+            }
+        create_result = await create_pr_from_task(task_id)
+        if not create_result.get("success"):
+            return create_result  # propagate PR creation error as-is
+        pr_url = create_result["data"].get("prUrl")
+        pr_number = create_result["data"].get("prNumber")
+
+    # --- 2+3. Issue comment (LLM) + close — only when an issue is linked ---
+    commented = False
+    closed = False
+    already_shipped = bool(metadata.get("githubShippedAt")) and reused
+    if issue_number and not already_shipped:
+        # Real issue title from GitHub (used for language matching in the reply)
+        issue_title = reqs.get("title") or reqs.get("taskTitle") or f"issue #{issue_number}"
+        title_view = run_gh_command(
+            ["issue", "view", str(issue_number), "--json", "title"],
+            cwd=str(project_path),
+        )
+        if title_view["success"]:
+            try:
+                issue_title = json.loads(title_view["output"]).get("title") or issue_title
+            except json.JSONDecodeError:
+                pass
+
+        from ..services.issue_reply_service import generate_issue_reply
+
+        reply = await generate_issue_reply(
+            issue_title, int(issue_number), pr_url or "", pr_number, spec_dir
+        )
+        comment_result = run_gh_command(
+            ["issue", "comment", str(issue_number), "--body", reply],
+            cwd=str(project_path),
+        )
+        commented = comment_result["success"]
+        if commented:
+            close_result = run_gh_command(
+                ["issue", "close", str(issue_number)],
+                cwd=str(project_path),
+            )
+            closed = close_result["success"]
+
+    # --- persist ship state (idempotency for repeat ships) ---
+    updates = {}
+    if pr_number:
+        updates["githubPrNumber"] = pr_number
+    if pr_url:
+        updates["githubPrUrl"] = pr_url
+    if issue_number or pr_number:
+        updates["githubShippedAt"] = datetime.now().isoformat()
+    if updates and req_file.exists():
+        try:
+            reqs = json.loads(req_file.read_text())
+            md = reqs.setdefault("metadata", {})
+            md.update(updates)
+            req_file.write_text(json.dumps(reqs, indent=2))
+        except (json.JSONDecodeError, OSError) as e:
+            logger.warning(f"Could not persist ship state to requirements.json: {e}")
+
+    return {
+        "success": True,
+        "data": {
+            "prUrl": pr_url,
+            "prNumber": pr_number,
+            "prReused": reused,
+            "issueNumber": issue_number,
+            "commented": commented,
+            "closed": closed,
+            "alreadyShipped": already_shipped,
+        },
+    }
+
+
+@router.post("/{task_id}/publish")
+async def publish_task(task_id: str):
+    """
+    Publish completed work to GitHub as a separate branch + PR.
+
+    For tasks whose changes already landed in the project checkout (e.g.
+    merged into main) and which no longer have a worktree: create branch
+    ``openmagic-ai/{spec_id}`` at the checkout's current HEAD, push it, and
+    open a PR against the checkout's base branch — the merge into the base
+    can happen on GitHub later.  Idempotent: an existing OPEN PR for the
+    same head branch is reused.  When a worktree does exist, the regular
+    worktree PR flow is used instead.
+    """
+    import subprocess
+
+    if ":" not in task_id:
+        return {"success": False, "error": "Task ID must include project ID (format: project_id:spec_id)"}
+
+    project_id, spec_id = task_id.split(":", 1)
+    projects_file = get_data_file("projects.json")
+    if not projects_file.exists():
+        return {"success": False, "error": "Projects file not found"}
+
+    projects_data = json.loads(projects_file.read_text())
+
+    project = None
+    if isinstance(projects_data, dict):
+        project = projects_data.get(project_id)
+    else:
+        for p in projects_data:
+            if isinstance(p, dict) and p.get("id") == project_id:
+                project = p
+                break
+    if not project:
+        return {"success": False, "error": f"Project not found: {project_id}"}
+
+    project_path = Path(project["path"])
+    spec_dir = project_path / ".openmagic-ai" / "specs" / spec_id
+    if not spec_dir.exists():
+        return {"success": False, "error": f"Task {task_id} not found"}
+
+    # When a worktree still exists, the regular worktree PR flow applies.
+    worktree_path = project_path / ".openmagic-ai" / "worktrees" / "tasks" / spec_id
+    if worktree_path.exists():
+        return await create_pr_from_task(task_id)
+
+    def _git(args: list[str], timeout: int = 60):
+        return subprocess.run(
+            ["git", *args],
+            cwd=str(project_path),
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+        )
+
+    # Publish point: current HEAD of the project checkout.
+    try:
+        head = _git(["rev-parse", "HEAD"])
+    except Exception as e:
+        return {"success": False, "error": f"Could not read project HEAD: {e}"}
+    if head.returncode != 0:
+        return {"success": False, "error": "Project path is not a git repository"}
+    head_sha = head.stdout.strip()
+
+    base_result = _git(["rev-parse", "--abbrev-ref", "HEAD"])
+    base_branch = base_result.stdout.strip() if base_result.returncode == 0 else ""
+    if not base_branch or base_branch == "HEAD":
+        base_branch = "main"
+
+    branch = f"openmagic-ai/{spec_id}"
+
+    # Push HEAD to the publish branch (force-with-lease when histories diverge).
+    try:
+        push = _git(["push", "origin", f"{head_sha}:refs/heads/{branch}"])
+        if push.returncode != 0:
+            push = _git(["push", "--force-with-lease", "origin", f"{head_sha}:refs/heads/{branch}"])
+        if push.returncode != 0:
+            return {"success": False, "error": f"Failed to push branch: {(push.stderr or '').strip()}"}
+    except subprocess.TimeoutExpired:
+        return {"success": False, "error": "Push timed out"}
+    except Exception as e:
+        return {"success": False, "error": f"Failed to push branch: {e}"}
+
+    # How far the publish point is ahead of the base branch (informational).
+    commits_ahead = None
+    try:
+        cnt = _git(["rev-list", "--count", f"origin/{base_branch}..{head_sha}"], timeout=15)
+        if cnt.returncode == 0:
+            commits_ahead = int(cnt.stdout.strip())
+    except Exception:
+        pass
+
+    from .github import run_gh_command
+
+    # Load task metadata once — used for PR title/body and issue linking.
+    req_file = spec_dir / "requirements.json"
+    reqs: dict = {}
+    if req_file.exists():
+        try:
+            reqs = json.loads(req_file.read_text())
+        except json.JSONDecodeError:
+            reqs = {}
+
+    # Reuse an OPEN PR for this branch when one exists.
+    pr_url = None
+    pr_number = None
+    reused = False
+    view = run_gh_command(["pr", "view", branch, "--json", "state,url,number"], cwd=str(project_path))
+    if view["success"]:
+        try:
+            view_data = json.loads(view["output"])
+            if view_data.get("state") == "OPEN":
+                pr_url = view_data.get("url")
+                pr_number = view_data.get("number")
+                reused = True
+        except json.JSONDecodeError:
+            pass
+
+    if not reused:
+        pr_title = reqs.get("title") or reqs.get("taskTitle") or f"openmagic-ai: {spec_id}"
+        pr_body = reqs.get("description") or reqs.get("taskDescription") or ""
+        if not pr_body:
+            spec_file = spec_dir / "spec.md"
+            if spec_file.exists():
+                try:
+                    pr_body = spec_file.read_text()[:2000]
+                except OSError:
+                    pr_body = ""
+        pr_body = (pr_body or "").strip()
+        pr_body += (
+            f"\n\n_Published from OpenMagic AI task `{spec_id}` "
+            f"({head_sha[:8]}); merge into `{base_branch}` when ready._"
+        )
+
+        metadata = reqs.get("metadata") if isinstance(reqs.get("metadata"), dict) else {}
+        issue_number = metadata.get("githubIssueNumber")
+        if issue_number is None and isinstance(reqs.get("githubIssue"), dict):
+            issue_number = reqs["githubIssue"].get("number")
+        if issue_number and f"Fixes #{issue_number}" not in pr_body:
+            pr_body += f"\n\nFixes #{issue_number}"
+
+        gh_result = run_gh_command(
+            ["pr", "create", "--head", branch, "--base", base_branch,
+             "--title", pr_title, "--body", pr_body],
+            cwd=str(project_path),
+        )
+        if gh_result["success"]:
+            pr_url = (gh_result.get("output") or "").strip()
+            if pr_url:
+                import re as _re
+                m = _re.search(r"/pull/(\d+)", pr_url)
+                if m:
+                    pr_number = int(m.group(1))
+        else:
+            err = gh_result.get("error") or "unknown error"
+            return {
+                "success": False,
+                "error": f"Branch '{branch}' was pushed, but PR creation failed: {err}",
+                "data": {"branch": branch, "baseBranch": base_branch, "commitsAhead": commits_ahead},
+            }
+
+    # Persist publish state so the Ship flow can reuse this PR.
+    updates = {"publishedBranch": branch, "publishedAt": datetime.now().isoformat()}
+    if pr_number:
+        updates["githubPrNumber"] = pr_number
+    if pr_url:
+        updates["githubPrUrl"] = pr_url
+    if req_file.exists():
+        try:
+            reqs = json.loads(req_file.read_text())
+            md = reqs.setdefault("metadata", {})
+            md.update(updates)
+            req_file.write_text(json.dumps(reqs, indent=2))
+        except (json.JSONDecodeError, OSError) as e:
+            logger.warning(f"Could not persist publish state to requirements.json: {e}")
+
+    return {
+        "success": True,
+        "data": {
+            "branch": branch,
+            "baseBranch": base_branch,
+            "prUrl": pr_url,
+            "prNumber": pr_number,
+            "prReused": reused,
+            "commitsAhead": commits_ahead,
+        },
     }
 
 
@@ -3300,12 +3648,12 @@ async def merge_worktree(task_id: str, options: WorktreeMergeOptions = None):
     else:
         return {"success": False, "error": "Task ID must include project ID (format: project_id:spec_id)"}
 
-    spec_dir = project_path / ".magestic-ai" / "specs" / spec_id
+    spec_dir = project_path / ".openmagic-ai" / "specs" / spec_id
     if not spec_dir.exists():
         return {"success": False, "error": f"Task {task_id} not found"}
 
     # Find the worktree
-    worktree_path = project_path / ".magestic-ai" / "worktrees" / "tasks" / spec_id
+    worktree_path = project_path / ".openmagic-ai" / "worktrees" / "tasks" / spec_id
 
     if not worktree_path.exists():
         return {"success": False, "error": "No worktree found for this task"}
@@ -3340,8 +3688,8 @@ async def merge_worktree(task_id: str, options: WorktreeMergeOptions = None):
     # These are untracked files created by agents in worktrees that would
     # collide with the same untracked files in the main working directory.
     _INTERNAL_MERGE_BLOCKERS = [
-        ".magestic-ai-security.json",
-        ".magestic-ai-status",
+        ".openmagic-ai-security.json",
+        ".openmagic-ai-status",
     ]
     for fname in _INTERNAL_MERGE_BLOCKERS:
         blocker = project_path / fname
@@ -3458,7 +3806,7 @@ async def get_worktree_status(task_id: str):
             # Search all projects for this spec
             for proj in projects_data.values():
                 path = Path(proj["path"])
-                if (path / ".magestic-ai" / "specs" / spec_id).exists():
+                if (path / ".openmagic-ai" / "specs" / spec_id).exists():
                     project_path = path
                     break
     else:
@@ -3467,7 +3815,7 @@ async def get_worktree_status(task_id: str):
             if project_id and project.get("id") == project_id:
                 project_path = path
                 break
-            elif (path / ".magestic-ai" / "specs" / spec_id).exists():
+            elif (path / ".openmagic-ai" / "specs" / spec_id).exists():
                 project_path = path
                 break
 
@@ -3480,7 +3828,7 @@ async def get_worktree_status(task_id: str):
         }
 
     # Check for worktree
-    worktree_path = project_path / ".magestic-ai" / "worktrees" / "tasks" / spec_id
+    worktree_path = project_path / ".openmagic-ai" / "worktrees" / "tasks" / spec_id
 
     if not worktree_path.exists():
         return {
@@ -3501,7 +3849,7 @@ async def get_worktree_status(task_id: str):
         )
         worktree_branch = result.stdout.strip()
     except subprocess.CalledProcessError:
-        worktree_branch = f"magestic-ai/{spec_id}"
+        worktree_branch = f"openmagic-ai/{spec_id}"
 
     # Get base branch from main project
     try:
@@ -3609,7 +3957,7 @@ async def get_worktree_diff(task_id: str):
         else:
             for proj in projects_data.values():
                 path = Path(proj["path"])
-                if (path / ".magestic-ai" / "specs" / spec_id).exists():
+                if (path / ".openmagic-ai" / "specs" / spec_id).exists():
                     project_path = path
                     break
     else:
@@ -3618,7 +3966,7 @@ async def get_worktree_diff(task_id: str):
             if project_id and project.get("id") == project_id:
                 project_path = path
                 break
-            elif (path / ".magestic-ai" / "specs" / spec_id).exists():
+            elif (path / ".openmagic-ai" / "specs" / spec_id).exists():
                 project_path = path
                 break
 
@@ -3629,7 +3977,7 @@ async def get_worktree_diff(task_id: str):
         }
 
     # Check for worktree
-    worktree_path = project_path / ".magestic-ai" / "worktrees" / "tasks" / spec_id
+    worktree_path = project_path / ".openmagic-ai" / "worktrees" / "tasks" / spec_id
 
     if not worktree_path.exists():
         return {
@@ -3648,7 +3996,7 @@ async def get_worktree_diff(task_id: str):
         )
         worktree_branch = result.stdout.strip()
     except subprocess.CalledProcessError:
-        worktree_branch = f"magestic-ai/{spec_id}"
+        worktree_branch = f"openmagic-ai/{spec_id}"
 
     # Get base branch from main project
     try:
@@ -3726,9 +4074,9 @@ async def get_worktree_diff(task_id: str):
     except subprocess.CalledProcessError:
         pass
 
-    # Filter out internal magestic-ai files and agent artifacts (not relevant for user review)
-    INTERNAL_FILES = {".magestic-ai-security.json", ".magestic-ai-status"}
-    INTERNAL_PREFIXES = (".magestic-ai/", "VERIFICATION_REPORT", "LANGUAGE_CHOICE")
+    # Filter out internal openmagic-ai files and agent artifacts (not relevant for user review)
+    INTERNAL_FILES = {".openmagic-ai-security.json", ".openmagic-ai-status"}
+    INTERNAL_PREFIXES = (".openmagic-ai/", "VERIFICATION_REPORT", "LANGUAGE_CHOICE")
     files = [
         f for f in files
         if f["path"] not in INTERNAL_FILES
@@ -3836,14 +4184,14 @@ async def discard_worktree(task_id: str):
         return {"success": False, "error": "Task ID must include project ID (format: project_id:spec_id)"}
 
     # Find the worktree
-    worktree_path = project_path / ".magestic-ai" / "worktrees" / "tasks" / spec_id
+    worktree_path = project_path / ".openmagic-ai" / "worktrees" / "tasks" / spec_id
 
     if not worktree_path.exists():
         return {"success": False, "error": "No worktree found for this task"}
 
     try:
         # Get the branch name before removing worktree
-        branch_name = f"magestic-ai/{spec_id}"
+        branch_name = f"openmagic-ai/{spec_id}"
 
         # Remove worktree using git command
         result = subprocess.run(

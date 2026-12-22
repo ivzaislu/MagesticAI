@@ -162,6 +162,26 @@
     "createdSuccessfully": "criada com sucesso",
     "failed": "Falha ao criar PR"
   },
+  "ship": {
+    "button": "Ship",
+    "confirmTitle": "Publicar esta tarefa?",
+    "confirmDescription": "Isso cria a pull request, publica um comentário de resumo na issue do GitHub vinculada e fecha a issue. A PR permanece aberta — você faz o merge manualmente no GitHub.",
+    "confirmAction": "Publicar",
+    "cancel": "Cancelar",
+    "shipping": "Publicando...",
+    "success": "Tarefa publicada",
+    "failed": "Falha ao publicar"
+  },
+  "publish": {
+    "button": "Publicar no GitHub",
+    "confirmTitle": "Publicar esta tarefa no GitHub?",
+    "confirmDescription": "Cria uma branch separada a partir do estado atual do projeto, envia e abre uma pull request. Você pode fazê-la o merge na branch base no GitHub quando quiser.",
+    "confirmAction": "Publicar",
+    "cancel": "Cancelar",
+    "publishing": "Publicando...",
+    "success": "Publicado no GitHub",
+    "failed": "Falha ao publicar"
+  },
   "notifications": {
     "profileSwitch": {
       "title": "Perfil do Claude alterado",

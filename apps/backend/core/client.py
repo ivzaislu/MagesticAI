@@ -12,6 +12,8 @@ The client factory now uses AGENT_CONFIGS from agents/tools_pkg/models.py as the
 single source of truth for phase-aware tool and MCP server configuration.
 """
 
+from __future__ import annotations
+
 import copy
 import json
 import logging
@@ -19,7 +21,7 @@ import os
 import threading
 import time
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 logger = logging.getLogger(__name__)
 
@@ -88,6 +90,10 @@ def _patch_sdk_message_parser() -> None:
                 raise
 
         _parser.parse_message = _patched_parse
+    except ModuleNotFoundError:
+        # Optional dependency not installed — nothing to patch. The SDK path
+        # only fails later (create_client), with a clear install hint.
+        logger.debug("claude-agent-sdk not installed; parser patch skipped")
     except Exception as e:
         logger.warning(f"Failed to patch SDK message parser: {e}")
 
@@ -194,18 +200,24 @@ def invalidate_project_cache(project_dir: Path | None = None) -> None:
 from agents.tools_pkg import (
     CONTEXT7_TOOLS,
     GRAPHITI_MCP_TOOLS,
-    MAGESTIC_AI_TOOLS,
+    OPENMAGIC_AI_TOOLS,
     PLAYWRIGHT_TOOLS,
-    create_magestic_ai_mcp_server,
+    create_openmagic_ai_mcp_server,
     get_allowed_tools,
     get_required_mcp_servers,
     is_tools_available,
 )
-from claude_agent_sdk import ClaudeAgentOptions, ClaudeSDKClient
-from claude_agent_sdk.types import HookMatcher
 from core.auth import get_sdk_env_vars, require_auth_token
 from prompts_pkg.project_context import detect_project_capabilities, load_project_index
 from security import bash_security_hook
+
+# NOTE: claude-agent-sdk is an OPTIONAL dependency in this fork (OpenAI-first).
+# This module must import cleanly without it; the SDK symbols are imported
+# lazily inside create_client(), which raises a clear install hint when the
+# package is missing.
+if TYPE_CHECKING:  # pragma: no cover
+    from claude_agent_sdk import ClaudeAgentOptions, ClaudeSDKClient
+    from claude_agent_sdk.types import HookMatcher
 
 
 def _validate_custom_mcp_server(server: dict) -> bool:
@@ -371,7 +383,7 @@ def _validate_custom_mcp_server(server: dict) -> bool:
 
 def load_project_mcp_config(project_dir: Path) -> dict:
     """
-    Load MCP configuration from project's .magestic-ai/.env file.
+    Load MCP configuration from project's .openmagic-ai/.env file.
 
     Returns a dict of MCP-related env vars:
     - CONTEXT7_ENABLED (default: true)
@@ -386,7 +398,7 @@ def load_project_mcp_config(project_dir: Path) -> dict:
     Returns:
         Dict of MCP configuration values (string values, except CUSTOM_MCP_SERVERS which is parsed JSON)
     """
-    env_path = project_dir / ".magestic-ai" / ".env"
+    env_path = project_dir / ".openmagic-ai" / ".env"
     if not env_path.exists():
         return {}
 
@@ -544,6 +556,19 @@ def create_client(
        (see security.py for ALLOWED_COMMANDS)
     4. Tool filtering - Each agent type only sees relevant tools (prevents misuse)
     """
+    # Lazy import: claude-agent-sdk is optional; fail with an actionable error
+    # when it is not installed instead of an ImportError at module import time.
+    try:
+        from claude_agent_sdk import ClaudeAgentOptions, ClaudeSDKClient
+        from claude_agent_sdk.types import HookMatcher
+    except ImportError as exc:
+        raise ImportError(
+            "Claude models require the optional 'claude-agent-sdk' package.\n"
+            "Install it with:  pip install claude-agent-sdk\n"
+            "Or select an OpenAI-compatible model instead "
+            "(e.g. 'openai:gpt-4o-mini' or an ollama:* model)."
+        ) from exc
+
     oauth_token = require_auth_token()
     # Ensure SDK can access it via its expected env var
     os.environ["CLAUDE_CODE_OAUTH_TOKEN"] = oauth_token
@@ -572,15 +597,15 @@ def create_client(
     else:
         logger.info("[Fast Mode] inactive — not requested for this client")
 
-    # Check if custom magestic-ai tools are available
-    magestic_ai_tools_enabled = is_tools_available()
+    # Check if custom openmagic-ai tools are available
+    openmagic_ai_tools_enabled = is_tools_available()
 
     # Load project capabilities for dynamic MCP tool selection
     # This enables context-aware tool injection based on project type
     # Uses caching to avoid reloading on every create_client() call
     project_index, project_capabilities = _get_cached_project_data(project_dir)
 
-    # Load per-project MCP configuration from .magestic-ai/.env
+    # Load per-project MCP configuration from .openmagic-ai/.env
     mcp_config = load_project_mcp_config(project_dir)
 
     # Get allowed tools using phase-aware configuration
@@ -617,16 +642,16 @@ def create_client(
 
     # Detect if we're running in a worktree and get the original project directory
     # Worktrees are located in either:
-    # - .magestic-ai/worktrees/tasks/{spec-name}/ (new location)
+    # - .openmagic-ai/worktrees/tasks/{spec-name}/ (new location)
     # - .worktrees/{spec-name}/ (legacy location)
     # When running in a worktree, we need to allow access to both the worktree
-    # and the original project's .magestic-ai/ directory for spec files
+    # and the original project's .openmagic-ai/ directory for spec files
     original_project_permissions = []
     resolved_project_path = project_dir.resolve()
 
     worktree_markers = [
-        "/.magestic-ai/worktrees/tasks/",  # Spec/task worktrees
-        "/.magestic-ai/github/pr/worktrees/",  # PR review worktrees
+        "/.openmagic-ai/worktrees/tasks/",  # Spec/task worktrees
+        "/.openmagic-ai/github/pr/worktrees/",  # PR review worktrees
         "/.worktrees/",  # Legacy worktree location
     ]
     project_path_posix = str(resolved_project_path).replace("\\", "/")
@@ -638,7 +663,7 @@ def create_client(
 
             permission_ops = ["Read", "Write", "Edit", "Glob", "Grep"]
             dirs_to_permit = [
-                original_project_dir / ".magestic-ai",
+                original_project_dir / ".openmagic-ai",
                 original_project_dir / ".worktrees",  # Legacy support
             ]
 
@@ -673,7 +698,7 @@ def create_client(
                 f"Read({spec_path_str}/**)",
                 f"Write({spec_path_str}/**)",
                 f"Edit({spec_path_str}/**)",
-                # Allow original project's .magestic-ai/ and .worktrees/ directories
+                # Allow original project's .openmagic-ai/ and .worktrees/ directories
                 # when running in a worktree (fixes permission errors)
                 *original_project_permissions,
                 # Bash permission granted here, but actual commands are validated
@@ -695,10 +720,10 @@ def create_client(
                     else []
                 ),
                 *[f"{tool}(*)" for tool in browser_tools_permissions],
-                # Magestic AI MCP tools for build management
+                # OpenMagic AI MCP tools for build management
                 *(
-                    [f"{tool}(*)" for tool in MAGESTIC_AI_TOOLS]
-                    if "magestic-ai" in required_servers
+                    [f"{tool}(*)" for tool in OPENMAGIC_AI_TOOLS]
+                    if "openmagic-ai" in required_servers
                     else []
                 ),
             ],
@@ -735,8 +760,8 @@ def create_client(
         mcp_servers_list.append("playwright (browser automation)")
     if graphiti_mcp_enabled:
         mcp_servers_list.append("graphiti-memory (knowledge graph)")
-    if "magestic-ai" in required_servers and magestic_ai_tools_enabled:
-        mcp_servers_list.append(f"magestic-ai ({agent_type} tools)")
+    if "openmagic-ai" in required_servers and openmagic_ai_tools_enabled:
+        mcp_servers_list.append(f"openmagic-ai ({agent_type} tools)")
     if mcp_servers_list:
         print(f"   - MCP servers: {', '.join(mcp_servers_list)}")
     else:
@@ -781,11 +806,11 @@ def create_client(
             "url": get_graphiti_mcp_url(),
         }
 
-    # Add custom magestic-ai MCP server if required and available
-    if "magestic-ai" in required_servers and magestic_ai_tools_enabled:
-        magestic_ai_mcp_server = create_magestic_ai_mcp_server(spec_dir, project_dir)
-        if magestic_ai_mcp_server:
-            mcp_servers["magestic-ai"] = magestic_ai_mcp_server
+    # Add custom openmagic-ai MCP server if required and available
+    if "openmagic-ai" in required_servers and openmagic_ai_tools_enabled:
+        openmagic_ai_mcp_server = create_openmagic_ai_mcp_server(spec_dir, project_dir)
+        if openmagic_ai_mcp_server:
+            mcp_servers["openmagic-ai"] = openmagic_ai_mcp_server
 
     # Add custom MCP servers from project config
     custom_servers = mcp_config.get("CUSTOM_MCP_SERVERS", [])

@@ -57,12 +57,12 @@ lerna-debug.log*
 .worktrees/
 
 # ===========================
-# MagesticAI Generated
+# OpenMagic AI Generated
 # ===========================
-.magestic-ai/
+.openmagic-ai/
 .auto-claude/
-.magestic-ai-security.json
-.magestic-ai-status
+.openmagic-ai-security.json
+.openmagic-ai-status
 .claude_settings.json
 .update-metadata.json
 
@@ -169,6 +169,7 @@ dev/
 _bmad/
 _bmad-output/
 .claude/
+.opencode/
 /docs
 OPUS_ANALYSIS_AND_IDEAS.md
 /.github/agents

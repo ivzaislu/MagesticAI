@@ -38,9 +38,12 @@ from __future__ import annotations
 
 import importlib
 import logging
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
+    from pathlib import Path
+
     from providers import BaseLLMProvider
 
 logger = logging.getLogger(__name__)
@@ -239,6 +242,80 @@ def list_provider_aliases() -> dict[str, str]:
 
 
 # ---------------------------------------------------------------------------
+# Unified client creation (model-string routing)
+# ---------------------------------------------------------------------------
+
+
+def create_llm_client(
+    project_dir: Path,
+    spec_dir: Path | None = None,
+    model: str = "openai:gpt-4o-mini",
+    phase: str = "coding",
+    agent_type: str | None = None,
+    max_thinking_tokens: int | None = None,
+) -> BaseLLMProvider:
+    """Create an LLM client, routing automatically from the model string.
+
+    Mirrors the pattern used by ``agents/planner.py`` and ``agents/coder.py``:
+
+    * Claude models (shorthands like ``sonnet`` or ``claude-*`` IDs) go to
+      ``core.client.create_client()`` — the full SDK path with security hooks
+      and MCP servers (requires the optional ``claude-agent-sdk`` package
+      plus an OAuth token).
+    * Anything else (``openai:*``, ``openai-compatible:*``, ``ollama:*``,
+      ``gpt-*``/codex, ``gemini-*``) goes to a ``BaseLLMProvider`` from
+      ``providers.factory`` — no SDK required.  For ``openai-compatible``
+      the connection details are resolved from saved ``llm_endpoints``
+      (Settings UI) or the ``OPENAI_COMPATIBLE_*`` / ``OPENAI_API_KEY``
+      env vars.
+
+    Args:
+        project_dir: Project root (working directory for the session).
+        spec_dir: Spec directory; defaults to ``project_dir``.
+        model: Model string (may carry a provider prefix).
+        phase: Execution phase (agentic vs text-only routing).
+        agent_type: Agent role for the Claude SDK path (default "coder").
+        max_thinking_tokens: Extended-thinking budget (Claude path only).
+
+    Returns:
+        An object supporting ``async with`` + ``query()`` + ``receive_response()``.
+    """
+    from phase_config import get_provider_extra_kwargs, infer_provider_from_model
+
+    provider_name = infer_provider_from_model(model)
+
+    if provider_name == "claude":
+        # Claude path: full create_client() with security hooks and MCP.
+        from core.client import create_client
+
+        return create_client(
+            project_dir,
+            spec_dir or project_dir,
+            model,
+            agent_type=agent_type or "coder",
+            max_thinking_tokens=max_thinking_tokens,
+        )
+
+    # Provider path: agentic or text-only BaseLLMProvider (no SDK needed).
+    kwargs: dict[str, Any] = {"model": model}
+    # Text-only HTTP providers (e.g. OpenAICompatibleProvider) don't accept
+    # working_dir; CLI-style providers (codex/gemini/ollama) and Claude do.
+    # The agentic OpenAI-compatible provider DOES take working_dir (and the
+    # optional spec_dir for build-state tools), so wire those for agentic
+    # phases even though the provider name is "openai-compatible".
+    agentic_openai = (
+        provider_name == "openai-compatible" and phase in _AGENTIC_PHASES
+    )
+    if provider_name != "openai-compatible" or agentic_openai:
+        kwargs["working_dir"] = project_dir
+        if agentic_openai and spec_dir is not None:
+            kwargs["spec_dir"] = Path(spec_dir)
+    kwargs.update(get_provider_extra_kwargs(provider_name, model))
+
+    return get_provider(provider_name, phase=phase, **kwargs)
+
+
+# ---------------------------------------------------------------------------
 # Tool-use fallback for text-only providers
 # ---------------------------------------------------------------------------
 
@@ -314,6 +391,7 @@ def get_tool_fallback_provider(
 
 
 __all__ = [
+    "create_llm_client",
     "get_provider",
     "get_qa_llm_provider",
     "get_tool_fallback_provider",

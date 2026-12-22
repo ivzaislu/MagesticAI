@@ -3,7 +3,7 @@
 Tests for Spec Pipeline Phase Execution
 ========================================
 
-Tests the PhaseExecutor class in magestic-ai/spec/phases.py covering:
+Tests the PhaseExecutor class in openmagic-ai/spec/phases.py covering:
 - PhaseResult dataclass
 - All phase methods (discovery, requirements, context, etc.)
 - Retry logic and error handling

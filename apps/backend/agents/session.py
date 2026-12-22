@@ -6,12 +6,17 @@ Handles running agent sessions and post-session processing including
 memory updates and recovery tracking.
 """
 
+from __future__ import annotations
+
 import json
 import logging
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import TYPE_CHECKING
 
-from claude_agent_sdk import ClaudeSDKClient
+# claude-agent-sdk is an optional dependency; only needed for type checking
+if TYPE_CHECKING:  # pragma: no cover
+    from claude_agent_sdk import ClaudeSDKClient
 from core.error_utils import (
     is_authentication_error,
     is_rate_limit_error,
@@ -455,8 +460,18 @@ async def run_agent_session(
                         result_content = getattr(block, "content", "")
                         is_error = getattr(block, "is_error", False)
 
-                        # Check if command was blocked by security hook
-                        if "blocked" in str(result_content).lower():
+                        # Check if the tool result is a security block.
+                        # The executor (tools/executor.py) prefixes every
+                        # blocked result with "Security: " (or "Security
+                        # validation error:"), so match on that prefix only.
+                        # A plain "blocked" substring check false-positives
+                        # on tool output that merely mentions the word (git
+                        # log commit messages, build-progress.txt notes like
+                        # "blocked by security policy").
+                        _is_blocked = str(result_content).lstrip().startswith(
+                            "Security:"
+                        )
+                        if _is_blocked:
                             debug_error(
                                 "session",
                                 f"Tool BLOCKED: {current_tool}",

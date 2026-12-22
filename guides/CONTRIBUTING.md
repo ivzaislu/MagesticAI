@@ -1,4 +1,4 @@
-# Contributing to MagesticAI
+# Contributing to OpenMagic AI
 
 Thank you for your interest in contributing! This document provides guidelines and instructions for contributing to the project.
 
@@ -75,7 +75,7 @@ winget install Python.Python.3.12
 ```bash
 # Clone the repository
 git clone https://github.com/dataseeek/MagesticAI.git
-cd MagesticAI
+cd OpenMagic AI
 
 # Install all dependencies
 npm run install:all
@@ -110,7 +110,8 @@ pip install -r ../../tests/requirements-test.txt
 
 # Configure environment
 cp .env.example .env
-# Add your CLAUDE_CODE_OAUTH_TOKEN
+# Add your OPENAI_COMPATIBLE_API_KEY (OpenAI-first)
+# CLAUDE_CODE_OAUTH_TOKEN is optional — only for the Claude SDK path
 ```
 
 ### Web Server (FastAPI)
@@ -407,7 +408,7 @@ Include:
 ### Overview
 
 ```
-MagesticAI/
+OpenMagic AI/
 ├── apps/
 │   ├── frontend-web/     # React web frontend
 │   ├── web-server/       # FastAPI backend
@@ -426,4 +427,4 @@ For detailed architecture, see [DOCS.md](DOCS.md).
 - **Issues:** https://github.com/dataseeek/MagesticAI/issues
 - **Discussions:** https://github.com/dataseeek/MagesticAI/discussions
 
-Thank you for contributing to MagesticAI!
+Thank you for contributing to OpenMagic AI!

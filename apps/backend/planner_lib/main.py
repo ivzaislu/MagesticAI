@@ -15,7 +15,7 @@ The planner:
 6. Outputs implementation_plan.json
 
 Usage:
-    python magestic-ai/planner.py --spec-dir magestic-ai/specs/001-feature/
+    python openmagic-ai/planner.py --spec-dir openmagic-ai/specs/001-feature/
 """
 
 import json

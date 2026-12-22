@@ -46,6 +46,10 @@
     "required": "Obrigatório",
     "dismiss": "Dispensar"
   },
+  "loading": {
+    "switchingProject": "Mudando para {{projectName}}",
+    "loadingTasks": "Carregando tarefas..."
+  },
   "time": {
     "justNow": "Agora mesmo",
     "minutesAgo": "{{count}}min atrás",

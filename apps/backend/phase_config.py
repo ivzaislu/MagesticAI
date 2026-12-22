@@ -69,13 +69,21 @@ SPEC_PHASE_THINKING_LEVELS: dict[str, str] = {
     "complexity_assessment": "medium",
 }
 
+# OpenAI-first default model for all phases. Used when task_metadata.json
+# does not specify per-phase models. Any model string understood by
+# infer_provider_from_model() works here:
+#   "openai:gpt-4o-mini"     - OpenAI API / first saved llm_endpoint (default)
+#   "ollama:qwen2.5-coder"   - local Ollama
+#   "sonnet" / "claude-*"    - Claude Agent SDK (optional dependency)
+DEFAULT_PHASE_MODEL = "openai:gpt-4o-mini"
+
 # Default phase configuration (fallback, matches 'Balanced' profile)
 DEFAULT_PHASE_MODELS: dict[str, str] = {
-    "spec": "sonnet",
-    "planning": "sonnet",  # Changed from "opus" (fix #433)
-    "coding": "sonnet",
-    "qa": "sonnet",
-    "qa_fixer": "sonnet",
+    "spec": DEFAULT_PHASE_MODEL,
+    "planning": DEFAULT_PHASE_MODEL,
+    "coding": DEFAULT_PHASE_MODEL,
+    "qa": DEFAULT_PHASE_MODEL,
+    "qa_fixer": DEFAULT_PHASE_MODEL,
 }
 
 DEFAULT_PHASE_THINKING: dict[str, str] = {
@@ -500,7 +508,7 @@ def infer_provider_from_model(model: str) -> str:
     gemini-* IDs -> 'gemini'
     ollama:* prefix -> 'ollama'
     openai:* or openai-compatible:* prefix -> 'openai-compatible'
-    Otherwise -> check QA_LLM_PROVIDER env var, then default 'claude'
+    Otherwise -> check QA_LLM_PROVIDER env var, then default 'openai-compatible'
 
     Args:
         model: Model shorthand or full model ID
@@ -536,7 +544,7 @@ def infer_provider_from_model(model: str) -> str:
 
     # Env fallback for unknown models (e.g., ollama custom models)
     env_provider = os.environ.get("QA_LLM_PROVIDER", "").strip()
-    return env_provider or "claude"
+    return env_provider or "openai-compatible"
 
 
 # Backward compatibility alias
@@ -555,7 +563,7 @@ def strip_provider_prefix(model: str) -> str:
     return model
 
 
-_LLM_ENDPOINTS_DB_PATH = Path.home() / ".magestic-ai" / "data.db"
+_LLM_ENDPOINTS_DB_PATH = Path.home() / ".openmagic-ai" / "data.db"
 
 
 def _load_openai_endpoint_by_label(label: str) -> dict | None:

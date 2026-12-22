@@ -66,6 +66,16 @@ class TestCommandExtraction:
         commands = extract_commands("echo hello; echo world; ls")
         assert commands == ["echo", "echo", "ls"]
 
+    def test_semicolon_inside_quotes_not_split(self):
+        """Semicolons inside double quotes stay part of the argument.
+
+        Regression: 'python3 -c "import json; print(...)"' used to be
+        split at the quoted ';', and the leftover segment's leading word
+        got blocked as an unknown command.
+        """
+        cmd = "cd /tmp && python3 -c \"import json; d=json.load(open('x.json')); print(d.get('id'))\""
+        assert extract_commands(cmd) == ["cd", "python3"]
+
     def test_mixed_operators(self):
         """Handles mixed operators correctly."""
         commands = extract_commands("cmd1 && cmd2 || cmd3; cmd4 | cmd5")
@@ -86,6 +96,36 @@ class TestCommandExtraction:
         commands = extract_commands('echo "hello world" && grep "pattern with spaces"')
         assert commands == ["echo", "grep"]
 
+    def test_heredoc_body_not_tokenized(self):
+        """Heredoc bodies are data, not commands.
+
+        Regression: a markdown table / code sample inside a heredoc body
+        contains '|' and '&&', which shlex surfaces as operator tokens;
+        the body words then leaked into the extracted command list and
+        got blocked as bogus commands ('NOT', table headers, ...).
+        """
+        cmd = (
+            "cd /tmp && cat >> notes.txt << 'EOF'\n"
+            "Do NOT push - orchestrator pushes\n"
+            "| check | status |\n"
+            "|-------|--------|\n"
+            "| unit && lint | FAILED |\n"
+            "EOF"
+        )
+        assert extract_commands(cmd) == ["cd", "cat"]
+
+    def test_heredoc_unquoted_delimiter(self):
+        cmd = "cat << EOF\nsome | pipe && chain text\nEOF\nls"
+        assert extract_commands(cmd) == ["cat", "ls"]
+
+    def test_command_after_heredoc_still_extracted(self):
+        cmd = "cat << 'NOTE' << 'EOF'\nbody with && operators\nEOF"
+        # Only one heredoc can attach per command in practice; both forms
+        # must at least not blow up and must not leak body words.
+        result = extract_commands(cmd)
+        assert "body" not in result
+        assert "cat" in result
+
     def test_empty_string(self):
         """Returns empty list for empty string."""
         commands = extract_commands("")
@@ -98,7 +138,7 @@ class TestCommandExtraction:
 
     def test_heredoc_in_git_commit(self):
         """Extracts 'git' from heredoc-style commit command."""
-        heredoc_cmd = '''git commit -m "$(cat <<'EOF'\nmagestic-ai: Complete subtask-1\nEOF\n)"'''
+        heredoc_cmd = '''git commit -m "$(cat <<'EOF'\nopenmagic-ai: Complete subtask-1\nEOF\n)"'''
         commands = extract_commands(heredoc_cmd)
         assert "git" in commands
 
@@ -411,7 +451,7 @@ class TestGitCommitValidator:
 
     def test_heredoc_commit_allowed(self):
         """Heredoc-style commit passes (no secrets in staged files)."""
-        heredoc_cmd = '''git commit -m "$(cat <<'EOF'\nmagestic-ai: Complete subtask-1\nEOF\n)"'''
+        heredoc_cmd = '''git commit -m "$(cat <<'EOF'\nopenmagic-ai: Complete subtask-1\nEOF\n)"'''
         allowed, reason = validate_git_commit(heredoc_cmd)
         assert allowed is True
         assert reason == ""

@@ -25,6 +25,7 @@ export function countSubtasksByStatus(subtasks: Subtask[]): Record<SubtaskStatus
     pending: subtasks.filter((c) => c.status === 'pending').length,
     in_progress: subtasks.filter((c) => c.status === 'in_progress').length,
     completed: subtasks.filter((c) => c.status === 'completed').length,
+    blocked: subtasks.filter((c) => c.status === 'blocked').length,
     failed: subtasks.filter((c) => c.status === 'failed').length
   };
 }

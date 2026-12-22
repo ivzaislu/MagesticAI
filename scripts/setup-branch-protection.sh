@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # =============================================================================
-# Apply branch protection rules to MagesticAI's main and dev branches.
+# Apply branch protection rules to OpenMagic AI's main and dev branches.
 # Idempotent — safe to re-run.
 #
 # Requires the GitHub CLI authenticated as a repo admin:

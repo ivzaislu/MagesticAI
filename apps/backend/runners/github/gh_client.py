@@ -815,47 +815,90 @@ class GHClient:
         """
         Get CI check runs status for a PR.
 
-        Uses `gh pr checks` to get the status of all check runs.
+        Uses ``gh run list --commit <head_sha>`` because ``gh pr checks``
+        does NOT support ``--json`` in the installed gh versions (2.46 and
+        older) — the old ``gh pr checks --json name,state`` call always
+        failed with "unknown flag: --json".  Workflow runs are normalized to
+        ``{name, state, link}`` dicts with the legacy SUCCESS/FAILURE/
+        PENDING vocabulary.  When a workflow triggered multiple runs for the
+        same commit, the worst state wins (failure > pending > success).
 
         Args:
             pr_number: PR number
 
         Returns:
             Dict with:
-            - checks: List of check runs with name, state
+            - checks: List of check runs with name, state, link
             - passing: Number of passing checks
             - failing: Number of failing checks
             - pending: Number of pending checks
             - failed_checks: List of failed check names
         """
         try:
-            # Note: gh pr checks --json only supports: bucket, completedAt, description,
-            # event, link, name, startedAt, state, workflow
-            # The 'state' field directly contains the result (SUCCESS, FAILURE, PENDING, etc.)
-            args = ["pr", "checks", str(pr_number), "--json", "name,state"]
+            head_sha = await self.get_pr_head_sha(pr_number)
+            if not head_sha:
+                raise GHCommandError(f"Could not resolve head SHA for PR #{pr_number}")
+
+            args = [
+                "run", "list",
+                "--commit", head_sha,
+                "--limit", "30",
+                "--json", "name,workflow,status,conclusion,url",
+            ]
             args = self._add_repo_flag(args)
 
             result = await self.run(args, timeout=30.0)
-            checks = json.loads(result.stdout) if result.stdout.strip() else []
+            runs = json.loads(result.stdout) if result.stdout.strip() else []
 
             passing = 0
             failing = 0
             pending = 0
             failed_checks = []
+            # name -> worst state seen across duplicate workflow runs
+            worst: dict[str, str] = {}
+            links: dict[str, str] = {}
 
-            for check in checks:
-                state = check.get("state", "").upper()
-                name = check.get("name", "Unknown")
+            for run in runs:
+                if not isinstance(run, dict):
+                    continue
+                status = str(run.get("status") or "").strip().lower()
+                conclusion = str(run.get("conclusion") or "").strip().lower()
+                name = str(run.get("name") or run.get("workflow") or "Unknown")
+                link = str(run.get("url") or "")
 
-                # gh pr checks 'state' directly contains: SUCCESS, FAILURE, PENDING, NEUTRAL, etc.
-                if state in ("SUCCESS", "NEUTRAL", "SKIPPED"):
+                if status != "completed":
+                    state = "PENDING"
+                elif conclusion in ("success", "neutral"):
+                    state = "SUCCESS"
+                elif conclusion == "skipped":
+                    state = "SKIPPED"
+                else:
+                    state = "FAILURE"
+
+                rank = {"SUCCESS": 0, "SKIPPED": 0, "PENDING": 1, "FAILURE": 2}
+                prev = worst.get(name)
+                if prev is None or rank[state] > rank[prev]:
+                    worst[name] = state
+                if link:
+                    links.setdefault(name, link)
+
+            for name, state in worst.items():
+                if state in ("SUCCESS", "SKIPPED"):
                     passing += 1
-                elif state in ("FAILURE", "TIMED_OUT", "CANCELLED", "STARTUP_FAILURE"):
+                elif state == "FAILURE":
                     failing += 1
                     failed_checks.append(name)
                 else:
-                    # PENDING, QUEUED, IN_PROGRESS, etc.
                     pending += 1
+
+            checks = [
+                {
+                    "name": name,
+                    "state": state,
+                    "link": links.get(name, ""),
+                }
+                for name, state in worst.items()
+            ]
 
             return {
                 "checks": checks,

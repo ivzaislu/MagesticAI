@@ -1,0 +1,45 @@
+{
+  "grid": {
+    "title": "Терминалы агентов",
+    "emptyDescription": "Создавайте несколько терминалов, чтобы запускать агентов параллельно.",
+    "emptyHintBefore": "Используйте ",
+    "emptyHintAfter": ", чтобы создать новый терминал.",
+    "newTerminal": "Новый терминал",
+    "history": "История",
+    "restoreSessions": "Восстановить сессии из...",
+    "openClaudeAll": "Открыть Claude везде",
+    "files": "Файлы",
+    "terminalsCount": "{{count}} / 12 терминалов"
+  },
+  "terminal": {
+    "dropToInsertPath": "Отпустите, чтобы вставить путь",
+    "openIdeFailedTitle": "Не удалось открыть IDE",
+    "openIdeFailedFallback": "Не удалось запустить IDE",
+    "defaultTitle": "Терминал"
+  },
+  "renameHint": "Дважды щёлкните, чтобы переименовать",
+  "worktree": {
+    "create": "Worktree",
+    "createNew": "+ Новый Worktree",
+    "existing": "Существующие Worktrees",
+    "createTitle": "Создать Worktree для терминала",
+    "createDescription": "Создайте изолированное рабочее пространство для этого терминала. Вся работа будет вестись в каталоге worktree.",
+    "name": "Имя Worktree",
+    "namePlaceholder": "my-feature",
+    "nameRequired": "Укажите имя Worktree",
+    "nameInvalid": "Имя должно начинаться и заканчиваться буквой или цифрой",
+    "nameHelp": "Только строчные буквы, цифры, дефисы и подчёркивания",
+    "associateTask": "Связать с задачей",
+    "selectTask": "Выберите задачу...",
+    "noTask": "Без задачи (отдельный worktree)",
+    "createBranch": "Создать ветку Git",
+    "branchHelp": "Будет создана ветка: {{branch}}",
+    "baseBranch": "Базовая ветка",
+    "selectBaseBranch": "Выберите базовую ветку...",
+    "useProjectDefault": "Использовать настройку проекта ({{branch}})",
+    "baseBranchHelp": "Ветка, из которой будет создан worktree",
+    "openInIDE": "Открыть в IDE",
+    "maxReached": "Достигнут максимум: 12 worktree для терминалов",
+    "alreadyExists": "Worktree с таким именем уже существует"
+  }
+}

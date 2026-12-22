@@ -19,8 +19,8 @@ export const UI_SCALE_STEP = 5;
 export const DEFAULT_APP_SETTINGS = {
   theme: 'system' as const,
   colorTheme: 'ocean' as const,
-  defaultModel: 'opus',
-  agentFramework: 'magestic-ai',
+  defaultModel: 'openai:gpt-4o-mini',
+  agentFramework: 'openmagic-ai',
   autoBuildPath: undefined as string | undefined,
   autoUpdateAutoBuild: true,
   autoNameTerminals: true,
@@ -56,7 +56,7 @@ export const DEFAULT_APP_SETTINGS = {
 // ============================================
 
 export const DEFAULT_PROJECT_SETTINGS = {
-  model: 'opus',
+  model: 'openai:gpt-4o-mini',
   memoryBackend: 'file' as const,
   notifications: {
     onTaskComplete: true,
@@ -77,24 +77,24 @@ export const DEFAULT_PROJECT_SETTINGS = {
 // ============================================
 
 // File paths relative to project
-// IMPORTANT: All paths use .magestic-ai/ (the installed instance), NOT magestic-ai/ (source code)
+// IMPORTANT: All paths use .openmagic-ai/ (the installed instance), NOT openmagic-ai/ (source code)
 export const AUTO_BUILD_PATHS = {
-  SPECS_DIR: '.magestic-ai/specs',
+  SPECS_DIR: '.openmagic-ai/specs',
   IMPLEMENTATION_PLAN: 'implementation_plan.json',
   SPEC_FILE: 'spec.md',
   QA_REPORT: 'qa_report.md',
   BUILD_PROGRESS: 'build-progress.txt',
   CONTEXT: 'context.json',
   REQUIREMENTS: 'requirements.json',
-  PROJECT_INDEX: '.magestic-ai/project_index.json',
+  PROJECT_INDEX: '.openmagic-ai/project_index.json',
   GRAPHITI_STATE: '.graphiti_state.json'
 } as const;
 
 /**
  * Get the specs directory path.
- * All specs go to .magestic-ai/specs/ (the project's data directory).
+ * All specs go to .openmagic-ai/specs/ (the project's data directory).
  */
 export function getSpecsDir(autoBuildPath: string | undefined): string {
-  const basePath = autoBuildPath || '.magestic-ai';
+  const basePath = autoBuildPath || '.openmagic-ai';
   return `${basePath}/specs`;
 }

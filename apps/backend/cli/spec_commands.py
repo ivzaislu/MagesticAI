@@ -186,6 +186,6 @@ def print_specs_list(project_dir: Path, auto_create: bool = True) -> None:
 
     print("-" * 70)
     print("\nTo run a spec:")
-    print("  python magestic-ai/run.py --spec 001")
-    print("  python magestic-ai/run.py --spec 001-feature-name")
+    print("  python openmagic-ai/run.py --spec 001")
+    print("  python openmagic-ai/run.py --spec 001-feature-name")
     print()

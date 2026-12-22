@@ -33,10 +33,14 @@ from __future__ import annotations
 import logging
 from collections.abc import AsyncIterator
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from claude_agent_sdk import ClaudeSDKClient
 from providers import BaseLLMProvider
+
+# claude-agent-sdk is an optional dependency; the adapter raises a clear
+# error at construction time when the SDK is not installed.
+if TYPE_CHECKING:  # pragma: no cover
+    from claude_agent_sdk import ClaudeSDKClient
 
 logger = logging.getLogger(__name__)
 

@@ -44,7 +44,22 @@ export async function apiRequest<T>(
 
     if (!response.ok) {
       const errorData = await response.json().catch(() => ({}));
-      const errorMsg = errorData.detail || errorData.error || `HTTP ${response.status}: ${response.statusText}`;
+      // `detail` may be a plain string, or FastAPI's validation-error array
+      // (items like {type, loc, msg, input}). Flatten it to readable text so
+      // consumers always receive a string and never render a raw object.
+      const raw = errorData.detail ?? errorData.error;
+      let errorMsg: string;
+      if (typeof raw === 'string') {
+        errorMsg = raw;
+      } else if (Array.isArray(raw)) {
+        errorMsg = raw
+          .map((d) => (d && typeof d === 'object' && 'msg' in d ? String((d as { msg?: unknown }).msg) : JSON.stringify(d)))
+          .join('; ');
+      } else if (raw !== undefined && raw !== null) {
+        errorMsg = JSON.stringify(raw);
+      } else {
+        errorMsg = `HTTP ${response.status}: ${response.statusText}`;
+      }
       const logFn = response.status >= 500 ? log.error : log.warn;
       logFn(`API error: ${method} ${endpoint}`, { status: response.status, error: errorMsg });
       return {

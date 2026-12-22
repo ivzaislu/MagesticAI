@@ -1,4 +1,4 @@
-# MagesticAI - CLI Usage
+# OpenMagic AI - CLI Usage
 
 This guide covers command-line usage for power users, headless server operations, and script automation. While the **Web UI** provides a comprehensive visual experience, the CLI offers direct control over all backend operations.
 
@@ -19,9 +19,9 @@ This guide covers command-line usage for power users, headless server operations
 ## Prerequisites
 
 - **Python 3.12+**
-- **Claude Code CLI** (`npm install -g @anthropic-ai/claude-code`)
 - **Git** (for repository operations)
-- **Claude Code OAuth Token** (run `claude setup-token` to obtain)
+- **An OpenAI-compatible LLM API key** (OpenAI, or local/self-hosted endpoints) — the CLI works OpenAI-first out of the box
+- *(Optional, Claude path only:)* **Claude Code CLI** (`npm install -g @anthropic-ai/claude-code`) and **Claude Code OAuth Token** (run `claude setup-token` to obtain)
 
 ### Installing Python 3.12+
 
@@ -167,13 +167,13 @@ python run.py --spec 001 --qa-status
 
 ## Workspace Management
 
-MagesticAI uses Git worktrees for isolated builds. Each task gets its own worktree in the `.magestic-ai/worktrees/` directory.
+OpenMagic AI uses Git worktrees for isolated builds. Each task gets its own worktree in the `.openmagic-ai/worktrees/` directory.
 
 ### Testing in a Worktree
 
 ```bash
 # Navigate to the task's worktree
-cd .magestic-ai/worktrees/tasks/001-feature-name/
+cd .openmagic-ai/worktrees/tasks/001-feature-name/
 
 # Test the feature using your project's commands
 npm run dev  # or your project's run command
@@ -212,10 +212,10 @@ For non-interactive control:
 
 ```bash
 # Create PAUSE file to pause after current session
-touch .magestic-ai/specs/001-name/PAUSE
+touch .openmagic-ai/specs/001-name/PAUSE
 
 # Add instructions for the agent
-echo "Focus on fixing the login bug first" > .magestic-ai/specs/001-name/HUMAN_INPUT.md
+echo "Focus on fixing the login bug first" > .openmagic-ai/specs/001-name/HUMAN_INPUT.md
 ```
 
 ---
@@ -225,7 +225,7 @@ echo "Focus on fixing the login bug first" > .magestic-ai/specs/001-name/HUMAN_I
 Validate a spec before running:
 
 ```bash
-python validate_spec.py --spec-dir .magestic-ai/specs/001-feature --checkpoint all
+python validate_spec.py --spec-dir .openmagic-ai/specs/001-feature --checkpoint all
 ```
 
 ---
@@ -234,8 +234,10 @@ python validate_spec.py --spec-dir .magestic-ai/specs/001-feature --checkpoint a
 
 | Variable | Required | Description |
 |----------|----------|-------------|
-| `CLAUDE_CODE_OAUTH_TOKEN` | Yes | OAuth token from `claude setup-token` |
-| `AUTO_BUILD_MODEL` | No | Model override (default: claude-opus-4-5-20251101) |
+| `OPENAI_COMPATIBLE_API_KEY` | No* | API key for the default OpenAI provider (*one LLM credential is required unless you use saved endpoints/another provider) |
+| `OPENAI_COMPATIBLE_BASE_URL` | No | OpenAI-compatible endpoint (default: `https://api.openai.com`) |
+| `CLAUDE_CODE_OAUTH_TOKEN` | No | OAuth token from `claude setup-token` (optional Claude path only) |
+| `AUTO_BUILD_MODEL` | No | Model override (default: `openai:gpt-4o-mini`) |
 | `GRAPHITI_ENABLED` | No | Enable Graphiti memory system (default: true) |
 
 ---
@@ -252,7 +254,7 @@ project-root/
 │       ├── spec_runner.py # Spec creation
 │       └── validate_spec.py # Spec validation
 │
-├── .magestic-ai/
+├── .openmagic-ai/
 │   ├── specs/             # Generated specifications
 │   │   └── 001-feature/
 │   │       ├── spec.md
@@ -310,8 +312,8 @@ python spec_runner.py --continue 003-interrupted-task
 |-------|----------|
 | "Module not found" | Ensure virtual environment is activated: `source .venv/bin/activate` |
 | "Token invalid" | Re-run `claude setup-token` and update `.env` |
-| "Worktree exists" | Delete orphaned worktree: `git worktree remove .magestic-ai/worktrees/tasks/001-name` |
-| "Spec not found" | Check spec exists in `.magestic-ai/specs/` directory |
+| "Worktree exists" | Delete orphaned worktree: `git worktree remove .openmagic-ai/worktrees/tasks/001-name` |
+| "Spec not found" | Check spec exists in `.openmagic-ai/specs/` directory |
 | Python version error | Ensure Python 3.12+ is installed and in PATH |
 
 ---
@@ -325,4 +327,4 @@ python spec_runner.py --continue 003-interrupted-task
 
 ---
 
-**MagesticAI** - CLI tools for power users
+**OpenMagic AI** - CLI tools for power users

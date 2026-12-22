@@ -88,7 +88,7 @@ def handle_qa_command(
     """
     print_banner()
     print(f"\nRunning QA validation for: {spec_dir.name}")
-    if not validate_environment(spec_dir):
+    if not validate_environment(spec_dir, model):
         sys.exit(1)
 
     # Check if there's pending human feedback that needs to be processed
@@ -124,4 +124,4 @@ def handle_qa_command(
             sys.exit(1)
     except KeyboardInterrupt:
         print("\n\nQA validation paused.")
-        print(f"Resume with: python magestic-ai/run.py --spec {spec_dir.name} --qa")
+        print(f"Resume with: python openmagic-ai/run.py --spec {spec_dir.name} --qa")

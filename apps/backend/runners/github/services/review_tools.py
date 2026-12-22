@@ -16,7 +16,7 @@ from pathlib import Path
 
 try:
     from ...analysis.test_discovery import TestDiscovery
-    from ...core.client import create_client
+    from ...providers.factory import create_llm_client
     from ..context_gatherer import PRContext
     from ..models import PRReviewFinding, ReviewSeverity
     from .category_utils import map_category
@@ -24,8 +24,8 @@ except (ImportError, ValueError, SystemError):
     from analysis.test_discovery import TestDiscovery
     from category_utils import map_category
     from context_gatherer import PRContext
-    from core.client import create_client
     from models import PRReviewFinding, ReviewSeverity
+    from providers.factory import create_llm_client
 
 logger = logging.getLogger(__name__)
 
@@ -124,10 +124,11 @@ async def spawn_security_review(
             project_dir.parent.parent if project_dir.name == "backend" else project_dir
         )
 
-        client = create_client(
-            project_dir=project_root,
-            spec_dir=github_dir,
-            model=model,
+        client = create_llm_client(
+            project_root,
+            github_dir,
+            model,
+            phase="utility",
             agent_type="pr_reviewer",  # Read-only - no bash, no edits
         )
 
@@ -208,10 +209,11 @@ async def spawn_quality_review(
             project_dir.parent.parent if project_dir.name == "backend" else project_dir
         )
 
-        client = create_client(
-            project_dir=project_root,
-            spec_dir=github_dir,
-            model=model,
+        client = create_llm_client(
+            project_root,
+            github_dir,
+            model,
+            phase="utility",
             agent_type="pr_reviewer",  # Read-only - no bash, no edits
         )
 
@@ -301,10 +303,11 @@ Output findings in JSON format:
             project_dir.parent.parent if project_dir.name == "backend" else project_dir
         )
 
-        client = create_client(
-            project_dir=project_root,
-            spec_dir=github_dir,
-            model=model,
+        client = create_llm_client(
+            project_root,
+            github_dir,
+            model,
+            phase="utility",
             agent_type="pr_reviewer",  # Read-only - no bash, no edits
         )
 

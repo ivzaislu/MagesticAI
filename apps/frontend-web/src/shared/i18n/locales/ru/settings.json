@@ -1,0 +1,559 @@
+{
+  "title": "Настройки",
+  "tabs": {
+    "app": "Настройки приложения",
+    "project": "Настройки проекта"
+  },
+  "sections": {
+    "appearance": {
+      "title": "Внешний вид",
+      "description": "Настройте, как выглядит OpenMagic AI"
+    },
+    "display": {
+      "title": "Отображение",
+      "description": "Настройте размер элементов интерфейса"
+    },
+    "language": {
+      "title": "Язык",
+      "description": "Выберите предпочтительный язык"
+    },
+    "devtools": {
+      "title": "Инструменты разработчика",
+      "description": "Настройки IDE и терминала"
+    },
+    "agent": {
+      "title": "Настройки агента",
+      "description": "Модель и фреймворк по умолчанию"
+    },
+    "llmProvider": {
+      "title": "Поставщики LLM",
+      "description": "Облачные агенты и OpenAI-совместимые эндпоинты",
+      "cloudAgents": {
+        "title": "Облачные агенты",
+        "description": "Входы Claude / Codex / Gemini CLI"
+      },
+      "openaiCompatible": {
+        "title": "OpenAI-совместимые эндпоинты",
+        "description": "LM Studio, vLLM, Together, Groq, Ollama на :11434/v1 и т. д."
+      },
+      "apiKeys": {
+        "title": "API-ключи",
+        "description": "API-ключи провайдеров, используемые по умолчанию во всех проектах",
+        "info": "Ключи, заданные здесь, используются по умолчанию. Отдельные проекты могут переопределить их в своих настройках.",
+        "anthropic": {
+          "label": "API-ключ Anthropic",
+          "description": "Используется для доступа к API Anthropic Claude"
+        },
+        "openai": {
+          "label": "API-ключ OpenAI",
+          "description": "Используется для моделей OpenAI (ChatGPT)"
+        },
+        "google": {
+          "label": "API-ключ Google AI",
+          "description": "Используется для моделей Google AI (Gemini)"
+        },
+        "groq": {
+          "label": "API-ключ Groq",
+          "description": "Используется для ускорения инференса Groq"
+        },
+        "openrouter": {
+          "label": "API-ключ OpenRouter",
+          "description": "Используется для мультимодельного шлюза OpenRouter"
+        }
+      }
+    },
+    "integrations": {
+      "title": "Интеграции",
+      "description": "Подключения сторонних сервисов и учётные данные OAuth"
+    },
+    "api-profiles": {
+      "title": "API-профили",
+      "description": "Пользовательские профили API-эндпоинтов"
+    },
+    "updates": {
+      "title": "Обновления",
+      "description": "Обновления OpenMagic AI"
+    },
+    "notifications": {
+      "title": "Уведомления",
+      "description": "Настройки оповещений"
+    },
+    "debug": {
+      "title": "Отладка и логи",
+      "description": "Инструменты диагностики"
+    }
+  },
+  "language": {
+    "label": "Язык интерфейса",
+    "description": "Выберите язык интерфейса приложения"
+  },
+  "scale": {
+    "presets": "Пресеты масштаба",
+    "presetsDescription": "Быстрые варианты масштаба для распространённых предпочтений",
+    "fineTune": "Тонкая настройка масштаба",
+    "fineTuneDescription": "Настройка от 75% до 200% с шагом 5%",
+    "default": "По умолчанию",
+    "comfortable": "Комфортный",
+    "large": "Крупный"
+  },
+  "general": {
+    "otherAgentSettings": "Другие настройки агента",
+    "otherAgentSettingsDescription": "Дополнительные параметры конфигурации агента",
+    "agentFramework": "Фреймворк агента",
+    "agentFrameworkDescription": "Фреймворк кодирования, используемый для автономных задач",
+    "agentFrameworkAutoClaude": "OpenMagic AI",
+    "aiTerminalNaming": "AI-нейминг терминалов",
+    "aiTerminalNamingDescription": "Автоматически называть терминалы по командам (использует Haiku)",
+    "featureModelSettings": "Настройки моделей функций",
+    "featureModelSettingsDescription": "Модель и уровень мышления для функций Chat и GitHub",
+    "model": "Модель",
+    "thinkingLevel": "Уровень мышления",
+    "autoNameTerminals": "Автоматически называть терминалы",
+    "autoNameTerminalsDescription": "Использовать AI для создания описательных названий вкладок терминала на основе их активности",
+    "bmadSessionSegmentation": "Сегментация сессий BMad",
+    "bmadSessionSegmentationDescription": "Включить сессии по историям с минимальным контекстом для сокращения токенов на 50–90% (экспериментально)"
+  },
+  "theme": {
+    "title": "Внешний вид",
+    "description": "Настройте, как выглядит OpenMagic AI",
+    "mode": "Режим",
+    "modeDescription": "Выберите между светлой и тёмной темами",
+    "light": "Светлая",
+    "dark": "Тёмная",
+    "system": "Системная"
+  },
+  "devtools": {
+    "title": "Инструменты разработчика",
+    "description": "Настройте предпочитаемые IDE и терминал для работы с worktrees",
+    "detecting": "Обнаружение установленных инструментов...",
+    "detectAgain": "Обнаружить снова",
+    "ide": {
+      "label": "Предпочитаемая IDE",
+      "description": "OpenMagic AI будет открывать worktrees в этом редакторе",
+      "placeholder": "Выберите IDE...",
+      "customPath": "Пользовательский путь к IDE",
+      "customPathPlaceholder": "/path/to/your/ide"
+    },
+    "terminal": {
+      "label": "Предпочитаемый терминал",
+      "description": "OpenMagic AI будет открывать здесь сессии терминала",
+      "placeholder": "Выберите терминал...",
+      "customPath": "Пользовательский путь к терминалу",
+      "customPathPlaceholder": "/path/to/your/terminal"
+    },
+    "detected": "Обнаружено",
+    "notInstalled": "Не установлено",
+    "detectedSummary": "Обнаружено в вашей системе:",
+    "noToolsDetected": "Дополнительные инструменты не обнаружены (будут использоваться VS Code и системный терминал)"
+  },
+  "updates": {
+    "title": "Обновления",
+    "description": "Управление обновлениями OpenMagic AI",
+    "appUpdateReady": "Обновление приложения готово",
+    "newVersion": "Новая версия",
+    "released": "Выпущено",
+    "downloading": "Загрузка...",
+    "updateDownloaded": "Обновление загружено! Нажмите «Установить», чтобы перезапустить и применить обновление.",
+    "installAndRestart": "Установить и перезапустить",
+    "downloadUpdate": "Скачать обновление",
+    "version": "Версия",
+    "loading": "Загрузка...",
+    "checkingForUpdates": "Проверка обновлений...",
+    "newVersionAvailable": "Доступна новая версия:",
+    "latestVersion": "У вас установлена последняя версия.",
+    "viewRelease": "Полный релиз на GitHub",
+    "unableToCheck": "Не удалось проверить обновления",
+    "checkForUpdates": "Проверить обновления",
+    "autoUpdateProjects": "Автообновление проектов",
+    "autoUpdateProjectsDescription": "Автоматически обновлять OpenMagic AI в проектах при выходе новой версии",
+    "betaUpdates": "Бета-обновления",
+    "betaUpdatesDescription": "Получать бета-версии до релиза с новыми функциями (может быть менее стабильно)"
+  },
+  "notifications": {
+    "title": "Уведомления",
+    "description": "Настройте уведомления по умолчанию",
+    "onTaskComplete": "При завершении задачи",
+    "onTaskCompleteDescription": "Уведомлять при успешном завершении задачи",
+    "onTaskFailed": "При сбое задачи",
+    "onTaskFailedDescription": "Уведомлять при ошибке в задаче",
+    "onReviewNeeded": "При необходимости ревью",
+    "onReviewNeededDescription": "Уведомлять, когда QA требует вашего ревью",
+    "sound": "Звук",
+    "soundDescription": "Воспроизводить звук при уведомлениях"
+  },
+  "email": {
+    "title": "Почтовые аккаунты",
+    "description": "Подключите почтовый аккаунт, чтобы получать уведомления о завершении, сбоях задач или необходимости ревью.",
+    "loading": "Загрузка почтовых аккаунтов...",
+    "enableEmail": "Почтовые уведомления",
+    "enableEmailDescription": "Отправлять почтовые уведомления о событиях задач через подключённый почтовый аккаунт",
+    "connectOutlook": "Подключить Outlook",
+    "connectedVia": "Подключено через",
+    "disconnect": "Отключить",
+    "noCredentialsConfigured": "Учётные данные OAuth не настроены. Укажите учётные данные Microsoft или Google на вкладке настроек «Интеграции».",
+    "connectionSuccess": "Почтовый аккаунт успешно подключён",
+    "connectionFailed": "Не удалось подключить почтовый аккаунт",
+    "sendTestEmail": "Тестовое письмо",
+    "testEmailSent": "Тестовое письмо успешно отправлено",
+    "oauthCredentials": "Учётные данные Microsoft OAuth",
+    "oauthCredentialsDescription": "Зарегистрируйте приложение в Azure AD, чтобы включить почтовые уведомления Outlook. Необходимые скоупы: Mail.Send, User.Read, offline_access.",
+    "microsoftClientId": "ID клиента Microsoft",
+    "microsoftClientSecret": "Секрет клиента Microsoft",
+    "setup": {
+      "title": "Как зарегистрировать приложение Microsoft Azure AD",
+      "step1": "Перейдите на портал <azureLink>регистрации приложений Azure</azureLink>",
+      "step2": "Нажмите «New registration», введите название (например, «OpenMagic AI Notifications»), выберите «Accounts in any organizational directory and personal Microsoft accounts», затем нажмите Register",
+      "step3": "На странице обзора приложения скопируйте «Application (client) ID» и вставьте его в поле Client ID ниже",
+      "step4": "Перейдите в «Certificates & secrets» → «New client secret» → скопируйте Value (не Secret ID) и вставьте в поле Client Secret ниже",
+      "step5": "Перейдите в «Authentication» → «Add a platform» → «Web» → укажите redirect URI:",
+      "step6": "Перейдите в «API permissions» → «Add a permission» → «Microsoft Graph» → «Delegated permissions» → добавьте: Mail.Send, User.Read, offline_access",
+      "httpsWarning": "Azure требует, чтобы redirect URI использовали HTTPS (кроме http://localhost). Убедитесь, что ваше развёртывание использует HTTPS или обратный прокси с терминацией TLS."
+    },
+    "connectGmail": "Подключить Gmail",
+    "googleClientId": "ID клиента Google",
+    "googleClientSecret": "Секрет клиента Google",
+    "googleOauthCredentials": "Учётные данные Google OAuth",
+    "googleOauthCredentialsDescription": "Зарегистрируйте OAuth-приложение в Google Cloud Console, чтобы включить почтовые уведомления Gmail. Необходимые скоупы: gmail.send, userinfo.email.",
+    "setupGoogle": {
+      "title": "Как настроить Google OAuth",
+      "step1": "Перейдите на страницу <googleLink>учётных данных в Google Cloud Console</googleLink>",
+      "step2": "Нажмите «Create Credentials» → «OAuth client ID» → выберите тип приложения «Web application»",
+      "step3": "Скопируйте «Client ID» и вставьте в поле ID клиента Google ниже",
+      "step4": "Скопируйте «Client secret» и вставьте в поле секрета клиента Google ниже",
+      "step5": "В разделе «Authorized redirect URIs» добавьте:",
+      "step6": "Перейдите в «Enabled APIs & services» → включите «Gmail API» для вашего проекта"
+    }
+  },
+  "actions": {
+    "save": "Сохранить настройки",
+    "rerunWizard": "Запустить мастер снова",
+    "rerunWizardDescription": "Повторно запустить мастер настройки"
+  },
+  "projectSections": {
+    "general": {
+      "title": "Общие",
+      "description": "Авто-сборка и конфигурация агента",
+      "useClaudeMd": "Использовать CLAUDE.md",
+      "useClaudeMdDescription": "Включать инструкции CLAUDE.md в контекст агента"
+    },
+    "claude": {
+      "title": "Аутентификация Claude",
+      "description": "Аутентификация Claude"
+    },
+    "github": {
+      "title": "GitHub",
+      "description": "Синхронизация с issues GitHub",
+      "integrationTitle": "Интеграция с GitHub",
+      "integrationDescription": "Подключитесь к GitHub для отслеживания issues",
+      "syncDescription": "Синхронизировать с GitHub Issues"
+    },
+    "gitlab": {
+      "title": "GitLab",
+      "description": "Синхронизация с issues GitLab",
+      "integrationTitle": "Интеграция с GitLab",
+      "integrationDescription": "Подключитесь к GitLab для отслеживания issues",
+      "syncDescription": "Синхронизировать с GitLab Issues"
+    },
+    "memory": {
+      "title": "Память",
+      "description": "Бэкенд памяти Graphiti",
+      "integrationTitle": "Память",
+      "integrationDescription": "Настройте постоянную память между сессиями для агентов",
+      "syncDescription": "Настроить постоянную память"
+    }
+  },
+  "agentProfile": {
+    "label": "Профиль агента",
+    "title": "Профиль агента по умолчанию",
+    "sectionDescription": "Выберите пресетную конфигурацию модели и уровня мышления",
+    "profilesInfo": "Профили агентов задают пресетные конфигурации модели Claude и уровня мышления. При создании новой задачи эти настройки будут использоваться по умолчанию. Вы всегда можете переопределить их в мастере создания задачи.",
+    "custom": "Пользовательский",
+    "customConfiguration": "Пользовательская конфигурация",
+    "customDescription": "Выберите модель и уровень мышления",
+    "phaseConfiguration": "Конфигурация по фазам",
+    "phaseConfigurationDescription": "Настройте модель и уровень мышления для каждой фазы",
+    "clickToCustomize": "Нажмите для настройки",
+    "model": "Модель",
+    "thinking": "Мышление",
+    "thinkingLevel": "Уровень мышления",
+    "selectModel": "Выберите модель",
+    "selectThinkingLevel": "Выберите уровень мышления",
+    "perPhaseOptimization": "(оптимизация по фазам)",
+    "resetToDefaults": "Сбросить настройки по умолчанию",
+    "phaseConfigNote": "Эти настройки будут использоваться по умолчанию при создании новых задач с профилем Auto. Вы можете переопределить их для каждой задачи в мастере создания задачи.",
+    "phases": {
+      "spec": {
+        "label": "Создание спецификации",
+        "description": "Исследование, требования, сбор контекста"
+      },
+      "planning": {
+        "label": "Планирование",
+        "description": "Планирование реализации и архитектура"
+      },
+      "coding": {
+        "label": "Кодирование",
+        "description": "Непосредственная реализация кода"
+      },
+      "qa": {
+        "label": "QA-ревью",
+        "description": "Контроль качества и валидация"
+      },
+      "qa_fixer": {
+        "label": "QA-фиксер",
+        "description": "Исправляет проблемы, обнаруженные QA-ревью"
+      }
+    }
+  },
+  "workspace": {
+    "roles": {
+      "backend": "Бэкенд",
+      "frontend": "Фронтенд",
+      "mobile": "Мобильная",
+      "shared": "Общая",
+      "apiGateway": "API-шлюз",
+      "worker": "Фоновый воркер",
+      "other": "Другое"
+    }
+  },
+  "integrations": {
+    "title": "Интеграции",
+    "description": "Управление аккаунтами Claude и API-ключами",
+    "claudeAccounts": "Аккаунты Claude",
+    "claudeAccountsDescription": "Добавьте несколько подписок Claude, чтобы автоматически переключаться между ними при достижении лимитов.",
+    "noAccountsYet": "Аккаунты ещё не настроены",
+    "default": "По умолчанию",
+    "active": "Активен",
+    "authenticated": "Аутентифицирован",
+    "needsAuth": "Требуется аутентификация",
+    "authenticate": "Аутентифицировать",
+    "setActive": "Сделать активным",
+    "manualTokenEntry": "Ручной ввод токена",
+    "runSetupToken": "Выполните claude setup-token для получения токена",
+    "tokenPlaceholder": "sk-ant-oat01-...",
+    "emailPlaceholder": "Email (необязательно, для отображения)",
+    "saveToken": "Сохранить токен",
+    "accountNamePlaceholder": "Название аккаунта (например, Work, Personal)",
+    "autoSwitching": "Автоматическое переключение аккаунтов",
+    "autoSwitchingDescription": "Автоматически переключайтесь между аккаунтами Claude, чтобы избежать перебоев. Настройте превентивный мониторинг, чтобы переключаться до достижения лимитов.",
+    "enableAutoSwitching": "Включить автоматическое переключение",
+    "masterSwitch": "Главный переключатель всех функций автозамены",
+    "proactiveMonitoring": "Превентивный мониторинг",
+    "proactiveDescription": "Регулярно проверяйте использование и переключайтесь до достижения лимитов",
+    "checkUsageEvery": "Проверять использование каждые",
+    "seconds15": "15 секунд",
+    "seconds30": "30 секунд (рекомендуется)",
+    "minute1": "1 минуту",
+    "disabled": "Отключено",
+    "sessionThreshold": "Порог использования сессии",
+    "sessionThresholdDescription": "Переключаться, когда использование сессии достигнет этого уровня (рекомендуется: 95%)",
+    "weeklyThreshold": "Порог недельного использования",
+    "weeklyThresholdDescription": "Переключаться, когда недельное использование достигнет этого уровня (рекомендуется: 99%)",
+    "reactiveRecovery": "Реактивное восстановление",
+    "reactiveDescription": "Автозамена при неожиданном достижении лимита",
+    "apiKeys": "API-ключи",
+    "apiKeysInfo": "Ключи, заданные здесь, используются по умолчанию. Отдельные проекты могут переопределить их в своих настройках.",
+    "openaiKey": "API-ключ OpenAI",
+    "openaiKeyDescription": "Используется для моделей OpenAI (ChatGPT)",
+    "comingSoon": "Сторонние интеграции (Linear, Jira, Slack и др.) скоро будут доступны. Аккаунты Claude и API-ключи перенесены на страницу «Поставщики LLM».",
+    "cliAccounts": "Другие CLI-аккаунты",
+    "cliAccountsDescription": "Подключите Codex CLI (OpenAI) и Gemini CLI (Google) для дополнительных возможностей AI-кодирования.",
+    "refreshStatus": "Обновить статус",
+    "notInstalled": "Не установлен",
+    "installed": "Установлен",
+    "importCredentials": "Импортировать учётные данные",
+    "apiKeyEntry": "API-ключ",
+    "apiKeyPlaceholder": "Введите API-ключ...",
+    "disconnect": "Отключить",
+    "loginInTerminal": "Войти в терминале",
+    "waitingForAuth": "Ожидание аутентификации...",
+    "authenticatingWith": "Аутентификация через {{cli}}...",
+    "completeOAuthInBrowser": "Завершите процесс OAuth в браузере, когда появится запрос.",
+    "authSuccess": "Аутентификация прошла успешно!",
+    "authFailed": "Время аутентификации истекло. Пожалуйста, попробуйте снова.",
+    "install": "Установить",
+    "installing": "Установка...",
+    "update": "Обновить",
+    "updating": "Обновление...",
+    "updateAvailable": "Доступно обновление",
+    "credentialsDetected": "Учётные данные обнаружены",
+    "codex": {
+      "name": "Codex CLI",
+      "description": "Ассистент для кода от OpenAI",
+      "installHint": "npm install -g @openai/codex",
+      "loginHint": "Выполните 'codex login' в терминале для аутентификации",
+      "importHint": "Импорт из ~/.codex/auth.json",
+      "viaOAuth": "через ChatGPT OAuth",
+      "viaApiKey": "через API-ключ",
+      "tokenExpires": "Токен истекает"
+    },
+    "gemini": {
+      "name": "Gemini CLI",
+      "description": "AI-ассистент для кода от Google",
+      "installHint": "npm install -g @google/gemini-cli",
+      "loginHint": "Запустите 'gemini' и выберите Login with Google",
+      "importHint": "Импорт из ~/.gemini/settings.json",
+      "viaGoogleLogin": "через вход Google",
+      "viaApiKey": "через API-ключ"
+    }
+  },
+  "debug": {
+    "title": "Отладка и логи",
+    "description": "Доступ к логам и отладочной информации для диагностики",
+    "openLogsFolder": "Открыть папку логов",
+    "copyDebugInfo": "Скопировать отладочную информацию",
+    "copied": "Скопировано!",
+    "loadInfo": "Загрузить отладочную информацию",
+    "systemInfo": "Информация о системе",
+    "logsLocation": "Расположение логов",
+    "recentErrors": "Последние ошибки",
+    "noRecentErrors": "Последних ошибок нет",
+    "helpTitle": "Сообщение о проблемах",
+    "helpText": "При сообщении об ошибках нажмите «Copy Debug Info», чтобы получить системную информацию и последние ошибки, которые помогут нам диагностировать проблему."
+  },
+  "projectSettings": {
+    "noProjectSelected": {
+      "title": "Проект не выбран",
+      "description": "Выберите проект в боковой панели, чтобы настроить его параметры."
+    }
+  },
+  "connection": {
+    "successTitle": "Соединение установлено",
+    "successDescription": "Ваши учётные данные API действительны."
+  },
+  "mcp": {
+    "title": "Обзор MCP-серверов",
+    "titleWithProject": "Обзор MCP-серверов для {{projectName}}",
+    "description": "Настройте, какие MCP-серверы доступны агентам в этом проекте",
+    "descriptionNoProject": "Выберите проект для настройки MCP-серверов",
+    "serversEnabled": "{{count}} серверов включено",
+    "configuration": "Конфигурация MCP-серверов",
+    "configurationHint": "Отключённые серверы сокращают использование контекста и время запуска",
+    "noProjectSelected": "Проект не выбран",
+    "noProjectSelectedDescription": "Выберите проект в выпадающем списке, чтобы просмотреть и настроить MCP-серверы.",
+    "projectNotInitialized": "Проект не инициализирован",
+    "projectNotInitializedDescription": "Инициализируйте OpenMagic AI для этого проекта, чтобы настроить MCP-серверы.",
+    "browserAutomation": "Автоматизация браузера (только для QA-агентов)",
+    "alwaysEnabled": "всегда включено",
+    "addServer": "Добавить сервер",
+    "addMcpTo": "Добавить MCP-сервер в {{agent}}",
+    "addMcpDescription": "Выберите MCP-сервер для добавления этому агенту",
+    "allMcpsAdded": "Все доступные MCP-серверы уже добавлены",
+    "added": "добавлено",
+    "removed": "удалено",
+    "remove": "Удалить",
+    "restore": "Восстановить",
+    "noMcpServers": "Нет MCP-серверов",
+    "cannotRemove": "Нельзя удалить (обязательный)",
+    "servers": {
+      "context7": {
+        "name": "Context7",
+        "description": "Поиск документации по библиотекам"
+      },
+      "graphiti": {
+        "name": "Память Graphiti",
+        "description": "Граф знаний для контекста между сессиями",
+        "notConfigured": "Требуется настройка памяти (см. настройки памяти)"
+      },
+      "electron": {
+        "name": "Electron",
+        "description": "Автоматизация десктоп-приложений через Chrome DevTools"
+      },
+      "playwright": {
+        "name": "Playwright",
+        "description": "Автоматизация веб-браузера для тестирования (headless Chromium)"
+      },
+      "autoClaude": {
+        "name": "OpenMagic AI Tools",
+        "description": "Отслеживание прогресса сборки"
+      }
+    },
+    "customServers": "Пользовательские серверы",
+    "addCustomServer": "Добавить пользовательский сервер",
+    "editCustomServer": "Изменить пользовательский сервер",
+    "customServerDescription": "Добавьте MCP-сервер на основе команды или HTTP",
+    "serverType": "Тип сервера",
+    "typeCommand": "Команда (npx/npm)",
+    "typeHttp": "HTTP",
+    "serverName": "Название",
+    "serverNamePlaceholder": "Мой MCP-сервер",
+    "serverDescription": "Описание",
+    "serverDescriptionPlaceholder": "Что делает этот сервер",
+    "command": "Команда",
+    "args": "Аргументы",
+    "argsHint": "Аргументы через пробел",
+    "url": "URL",
+    "headers": "Заголовки",
+    "headerName": "Имя заголовка",
+    "headerValue": "Значение заголовка",
+    "noCustomServers": "Пользовательские серверы не настроены. Добавьте один, чтобы использовать его с агентами.",
+    "errorNameRequired": "Требуется название сервера",
+    "errorIdExists": "Сервер с таким ID уже существует",
+    "errorCommandRequired": "Для серверов на основе команды требуется команда",
+    "errorUrlRequired": "Для HTTP-серверов требуется URL",
+    "testConnection": "Проверить",
+    "testing": "Проверка...",
+    "authToken": "Токен аутентификации",
+    "authTokenPlaceholder": "Вставьте сюда свой API-токен или PAT",
+    "authTokenHint": "Используется как Bearer-токен в заголовке Authorization",
+    "advancedHeaders": "Дополнительные заголовки",
+    "status": {
+      "healthy": "Сервер отвечает",
+      "unhealthy": "Сервер не отвечает",
+      "needsAuth": "Требуется аутентификация",
+      "checking": "Проверка...",
+      "unknown": "Статус неизвестен"
+    },
+    "hints": {
+      "github": "Похоже на GitHub MCP-сервер. Вам понадобится Personal Access Token с соответствующими правами.",
+      "createGithubPat": "Создать GitHub PAT",
+      "google": "Похоже на Google API. Вам понадобится OAuth-токен или API-ключ.",
+      "createGoogleToken": "Создать учётные данные Google",
+      "anthropic": "Похоже на Anthropic API. Вам понадобится API-ключ.",
+      "createAnthropicKey": "Создать API-ключ Anthropic",
+      "openai": "Похоже на OpenAI API. Вам понадобится API-ключ.",
+      "createOpenaiKey": "Создать API-ключ OpenAI"
+    },
+    "quickTemplates": "Быстрые шаблоны",
+    "quickTemplatesDescription": "Нажмите на шаблон, чтобы заполнить форму",
+    "quickTemplatesLoading": "Обнаружение установленных сервисов...",
+    "quickTemplatesEmpty": "Дополнительные сервисы не обнаружены",
+    "quickTemplatesAvailable": "доступно",
+    "quickTemplatesInstalled": "установлено",
+    "quickTemplatesNotAvailable": "не установлено",
+    "categories": {
+      "core": "Основные",
+      "database": "База данных",
+      "vcs": "Система контроля версий",
+      "browser": "Браузер",
+      "search": "Поиск",
+      "devops": "DevOps",
+      "communication": "Коммуникации"
+    }
+  },
+  "openaiEndpoints": {
+    "title": "OpenAI-совместимые эндпоинты",
+    "description": "Подключайтесь к LM Studio, vLLM, OpenRouter, Together, Groq или любому сервису, реализующему протокол OpenAI /v1/chat/completions.",
+    "add": "Добавить эндпоинт",
+    "edit": "Изменить",
+    "delete": "Удалить",
+    "save": "Сохранить",
+    "create": "Создать",
+    "cancel": "Отмена",
+    "test": "Проверить",
+    "label": "Метка",
+    "baseUrl": "Базовый URL",
+    "baseUrlHint": "Без суффикса /v1 — мы добавляем его автоматически.",
+    "apiKey": "API-ключ",
+    "apiKeyOptional": "(необязательно)",
+    "apiKeyEditPlaceholder": "Оставьте пустым, чтобы сохранить существующий ключ",
+    "defaultModel": "Модель по умолчанию",
+    "loading": "Загрузка эндпоинтов…",
+    "empty": "Эндпоинтов пока нет. Нажмите «Добавить эндпоинт», чтобы подключить один.",
+    "confirmDelete": "Удалить этот эндпоинт?",
+    "testSuccess": "Соединение установлено",
+    "testFailed": "Не удалось подключиться",
+    "modelsFound": "{{count}} моделей",
+    "modelsHint": "Обнаружено моделей: {{count}} — нажмите на поле или начните вводить, чтобы выбрать.",
+    "unprobed": "Ещё не проверен"
+  }
+}

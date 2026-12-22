@@ -258,6 +258,16 @@ class TestAgenticProvider:
         names = [t["function"]["name"] for t in p._tool_defs]
         assert names == ["Read", "Write"]
 
+    def test_default_max_turns(self, monkeypatch) -> None:
+        monkeypatch.delenv("OPENAI_COMPATIBLE_MAX_TURNS", raising=False)
+        p = OpenAICompatibleAgenticProvider(working_dir=Path("/tmp"))
+        assert p._max_turns == 200
+
+    def test_max_turns_env_override(self, monkeypatch) -> None:
+        monkeypatch.setenv("OPENAI_COMPATIBLE_MAX_TURNS", "55")
+        p = OpenAICompatibleAgenticProvider(working_dir=Path("/tmp"))
+        assert p._max_turns == 55
+
     @pytest.mark.parametrize(
         "raw,expected",
         [

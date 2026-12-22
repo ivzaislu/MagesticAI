@@ -187,6 +187,130 @@ _TOOL_GREP = {
     },
 }
 
+_TOOL_WEB_FETCH = {
+    "type": "function",
+    "function": {
+        "name": "WebFetch",
+        "description": (
+            "Fetch a URL over HTTP(S) and return the page content as plain "
+            "text (HTML is converted to text). Use this to read documentation, "
+            "release notes, or API references. Large pages are truncated."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "url": {
+                    "type": "string",
+                    "description": "The http(s) URL to fetch.",
+                },
+            },
+            "required": ["url"],
+        },
+    },
+}
+
+_TOOL_UPDATE_SUBTASK_STATUS = {
+    "type": "function",
+    "function": {
+        "name": "update_subtask_status",
+        "description": (
+            "Update the status of a subtask in implementation_plan.json. Use "
+            "this when you complete, start, or fail a subtask so the build "
+            "progress tracker stays accurate."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "subtask_id": {
+                    "type": "string",
+                    "description": "Subtask id (e.g. '1.2' or 'ci-fix-1').",
+                },
+                "status": {
+                    "type": "string",
+                    "enum": ["pending", "in_progress", "completed", "failed"],
+                    "description": "New status for the subtask.",
+                },
+                "notes": {
+                    "type": "string",
+                    "description": "Optional short note about what was done.",
+                },
+            },
+            "required": ["subtask_id", "status"],
+        },
+    },
+}
+
+_TOOL_GET_BUILD_PROGRESS = {
+    "type": "function",
+    "function": {
+        "name": "get_build_progress",
+        "description": (
+            "Get the current build progress: completed/pending/failed "
+            "subtask counts and the next subtask to work on."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {},
+        },
+    },
+}
+
+_TOOL_RECORD_GOTCHA = {
+    "type": "function",
+    "function": {
+        "name": "record_gotcha",
+        "description": (
+            "Record a gotcha or pitfall to session memory (spec memory/"
+            "gotchas.md) so future sessions avoid it. Use sparingly, only "
+            "for non-obvious traps."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "gotcha": {
+                    "type": "string",
+                    "description": "The pitfall to remember.",
+                },
+                "context": {
+                    "type": "string",
+                    "description": "Optional context where it applies.",
+                },
+            },
+            "required": ["gotcha"],
+        },
+    },
+}
+
+_TOOL_RECORD_DISCOVERY = {
+    "type": "function",
+    "function": {
+        "name": "record_discovery",
+        "description": (
+            "Record a codebase discovery to session memory (spec memory/"
+            "codebase_map.json). Use when you learn something important "
+            "about the codebase that later sessions should know."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "file_path": {
+                    "type": "string",
+                    "description": "The file the discovery relates to.",
+                },
+                "description": {
+                    "type": "string",
+                    "description": "What was discovered.",
+                },
+                "category": {
+                    "type": "string",
+                    "description": "Optional category (default 'general').",
+                },
+            },
+            "required": ["file_path", "description"],
+        },
+    },
+}
+
 # ---------------------------------------------------------------------------
 # Registry
 # ---------------------------------------------------------------------------
@@ -198,6 +322,11 @@ _ALL_TOOLS: dict[str, dict] = {
     "Bash": _TOOL_BASH,
     "Glob": _TOOL_GLOB,
     "Grep": _TOOL_GREP,
+    "WebFetch": _TOOL_WEB_FETCH,
+    "update_subtask_status": _TOOL_UPDATE_SUBTASK_STATUS,
+    "get_build_progress": _TOOL_GET_BUILD_PROGRESS,
+    "record_gotcha": _TOOL_RECORD_GOTCHA,
+    "record_discovery": _TOOL_RECORD_DISCOVERY,
 }
 
 

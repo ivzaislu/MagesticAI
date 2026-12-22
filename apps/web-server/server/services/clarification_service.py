@@ -151,10 +151,16 @@ async def generate_clarification_questions(
 
     prompt = CLARIFICATION_PROMPT.format(title=title, description=description)
 
-    # Resolve Claude CLI path
-    claude_bin = shutil.which("claude") or "claude"
+    # Resolve Claude CLI path (optional dependency in this fork —
+    # skip gracefully instead of failing when the CLI is not installed).
+    claude_bin = shutil.which("claude")
+    if not claude_bin:
+        return dict(safe_default, skipReason="Claude CLI not installed (optional dependency).")
 
-    cmd = [claude_bin, "--print", "--model", "haiku", prompt]
+    # Model overridable via env (e.g. CLARIFICATION_MODEL=sonnet)
+    clarification_model = os.environ.get("CLARIFICATION_MODEL", "haiku")
+
+    cmd = [claude_bin, "--print", "--model", clarification_model, prompt]
 
     env = os.environ.copy()
     env["PYTHONUNBUFFERED"] = "1"
