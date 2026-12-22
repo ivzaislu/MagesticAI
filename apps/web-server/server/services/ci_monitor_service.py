@@ -46,7 +46,7 @@ FINISHED_PLAN_STATUSES = {"review", "completed", "human_review"}
 STATE_FILENAME = "ci_monitor_state.json"
 FEEDBACK_FILENAME = "ci_feedback.md"
 
-# Failure-log tail kept for the agent prompt / ci_feedback.md.
+# Failure-log extract kept for the agent prompt / ci_feedback.md.
 # Kept small on purpose: the feedback file lands in the agent's context on
 # every fix round, and small local models hit HTTP 400 (context overflow)
 # when it grows too large.
@@ -54,6 +54,69 @@ LOG_TAIL_LINES = 80
 LOG_TAIL_CHARS = 5_000
 # At most this many distinct failing checks get their log embedded.
 LOG_MAX_CHUNKS = 2
+
+# Lines worth keeping from a raw CI log.  A plain tail is useless for Gradle:
+# the actual test failure ("Test > name FAILED" + assertion message) appears
+# mid-log, followed by hundreds of lines of stack trace and framework noise
+# that fills the tail.  So we select failure-relevant lines with a bit of
+# following context instead.
+_FAILURE_LINE_RE = re.compile(
+    r"FAILED\b"
+    r"|AssertionError|AssertionFailedError|ComparisonFailure|MultipleFailuresError"
+    r"|expected:.*but was:"
+    r"|What went wrong"
+    r"|^e: |error:"
+    r"|Caused by:"
+    r"|Test.*failed|tests? failed",
+    re.IGNORECASE,
+)
+# Pure framework/stack-trace noise that never helps the agent.
+_NOISE_LINE_RE = re.compile(
+    r"\bat (org|java|kotlin|android|androidx|com\.android|sun\.|jdk\.|groovy)\."
+    r"|\.\.\. \d+ more"
+    r"|^\* (Request|Response)"
+)
+
+
+def extract_failure_lines(output: str) -> str:
+    """Pick failure-relevant lines out of a raw CI log.
+
+    Keeps lines matching :data:`_FAILURE_LINE_RE` plus up to 3 following
+    continuation lines (assertion messages usually span a few lines), drops
+    stack-trace noise, and falls back to the plain tail when nothing matches.
+    Capped by :data:`LOG_TAIL_LINES` and :data:`LOG_TAIL_CHARS`.
+    """
+    lines = output.splitlines()
+    picked: list[str] = []
+    i = 0
+    n = len(lines)
+    while i < n and len(picked) < LOG_TAIL_LINES:
+        line = lines[i]
+        if not _FAILURE_LINE_RE.search(line):
+            i += 1
+            continue
+        if _NOISE_LINE_RE.search(line):
+            i += 1
+            continue
+        # The failure line itself + a few continuation lines for the message
+        chunk = [line]
+        j = i + 1
+        while j < n and len(chunk) < 4:
+            nxt = lines[j]
+            if _FAILURE_LINE_RE.search(nxt) or _NOISE_LINE_RE.search(nxt):
+                break
+            chunk.append(nxt)
+            j += 1
+        picked.append("\n".join(chunk))
+        i = j
+
+    if not picked:
+        text = "\n".join(lines[-LOG_TAIL_LINES:])
+    else:
+        text = "\n".join(picked)
+    if len(text) > LOG_TAIL_CHARS:
+        text = text[:LOG_TAIL_CHARS] + "\n[...extract truncated...]"
+    return text
 
 
 # ---------------------------------------------------------------------------
@@ -572,10 +635,7 @@ class CIMonitorService:
             output = (result.stdout or "") + (result.stderr or "")
             if not output.strip():
                 continue
-            lines = output.splitlines()
-            tail = "\n".join(lines[-LOG_TAIL_LINES:])
-            if len(tail) > LOG_TAIL_CHARS:
-                tail = tail[-LOG_TAIL_CHARS:]
+            tail = extract_failure_lines(output)
             chunks.append(f"### Failure log: {check.get('name', 'unknown')} (run {run_id})\n{tail}")
             if len(chunks) >= LOG_MAX_CHUNKS:
                 break
@@ -787,14 +847,18 @@ class CIMonitorService:
             "",
             "1. The failure logs are embedded below - do NOT fetch CI logs over",
             "   the network (curl/gh); everything you need is in this file.",
-            "2. Find the failing assertion in the log tail, locate the code it",
-            "   points at, and make the minimal change so the assertion holds.",
+            "2. Find the failing test and its assertion message in the extract",
+            "   below, locate the code it points at, and make the minimal change",
+            "   so the assertion holds.",
             "3. If the project toolchain is unavailable locally, verify by",
             "   static analysis instead of running the test suite.",
             "4. Commit in the worktree. Do NOT push - the orchestrator pushes",
             "   the branch automatically after this session.",
+            "5. Do NOT end the session without committing a fix - if you cannot",
+            "   determine the cause, still commit your best minimal change and",
+            "   explain it in the commit message.",
             "",
-            "## Failure logs (tail)",
+            "## Failure logs (failure-relevant extract)",
             "",
         ]
         if logs.strip():

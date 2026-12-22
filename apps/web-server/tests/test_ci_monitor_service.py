@@ -17,6 +17,7 @@ from server.services.ci_monitor_service import (  # noqa: E402
     WatchTarget,
     append_ci_subtask,
     default_state,
+    extract_failure_lines,
     failing_checks,
     normalize_bucket,
     parse_pr_url,
@@ -25,6 +26,64 @@ from server.services.ci_monitor_service import (  # noqa: E402
     should_notify_green,
     should_react,
 )
+
+
+# ---------------------------------------------------------------------------
+# extract_failure_lines (raw CI log -> failure-relevant extract)
+# ---------------------------------------------------------------------------
+
+
+def _gradle_like_log() -> str:
+    """Reproduce the shape of a Gradle test-failure log: the assertion is
+    mid-log, the tail is stack-trace noise (this is exactly what bit the
+    first CI-fix round: the plain tail had no assertion at all)."""
+    lines = [f"line {i} gradle noise before" for i in range(200)]
+    lines += [
+        "unit-tests\tCompile and run tests\t2026-12-21T22:30:10Z "
+        "> Task :core:testUnitTest FAILED",
+        "unit-tests\tCompile and run tests\t2026-12-21T22:30:11Z "
+        "HotPathEquivalenceTest > channels zero rows FAILED",
+        "unit-tests\tCompile and run tests\t2026-12-21T22:30:11Z "
+        "    org.opentest4j.AssertionFailedError: expected: <0> but was: <3>",
+        "unit-tests\tCompile and run tests\t2026-12-21T22:30:11Z "
+        "\tat app.lunatv.core.CatalogQueryPolicy.channels(CatalogQuery.kt:41)",
+        "unit-tests\tCompile and run tests\t2026-12-21T22:30:11Z "
+        "\tat app.lunatv.core.HotPathEquivalenceTest.channels(CatalogQueryTest.kt:55)",
+    ]
+    lines += [f"unit-tests\tstack trace noise\tat org.gradle.internal.x{i}()" for i in range(300)]
+    lines += [
+        "unit-tests\tBUILD FAILED in 1m 16s",
+        "unit-tests\t##[error]Process completed with exit code 1.",
+    ]
+    return "\n".join(lines)
+
+
+def test_extract_failure_lines_finds_mid_log_assertion():
+    extract = extract_failure_lines(_gradle_like_log())
+    assert "HotPathEquivalenceTest > channels zero rows FAILED" in extract
+    assert "expected: <0> but was: <3>" in extract
+    # stack-trace noise must not dominate
+    assert "org.gradle.internal.x" not in extract
+    assert len(extract) <= 5_000 + 100
+
+
+def test_extract_failure_lines_falls_back_to_tail():
+    plain = "\n".join(f"some log line {i}" for i in range(500))
+    extract = extract_failure_lines(plain)
+    assert "some log line 499" in extract
+    assert len(extract.splitlines()) <= 80
+
+
+def test_extract_failure_lines_strips_gh_debug_noise():
+    log = (
+        "* Request at 2026-12-22 10:22:47 +0100 CET\n"
+        "* Request to https://api.github.com/repos/x/y/actions/runs/1\n"
+        "TestX > y FAILED\n"
+        "AssertionError: nope\n"
+    )
+    extract = extract_failure_lines(log)
+    assert "FAILED" in extract
+    assert "* Request" not in extract
 
 
 # ---------------------------------------------------------------------------
