@@ -92,7 +92,7 @@ elif dev_env_file.exists():
     load_dotenv(dev_env_file)
 
 from debug import debug, debug_error, debug_section, debug_success
-from phase_config import resolve_model_id
+from phase_config import resolve_spec_phase_model
 from review import ReviewState
 from spec import SpecOrchestrator
 from ui import Icons, highlight, muted, print_section, print_status
@@ -162,8 +162,10 @@ Examples:
     parser.add_argument(
         "--model",
         type=str,
-        default="sonnet",
-        help="Model to use for agent phases (haiku, sonnet, opus, or full model ID)",
+        default=None,
+        help="Model to use for agent phases (haiku, sonnet, opus, or full model ID). "
+        "When omitted: task_metadata.json spec-phase model if present, "
+        "otherwise the OpenAI-first default (openai:gpt-4o-mini).",
     )
     parser.add_argument(
         "--thinking-level",
@@ -247,8 +249,15 @@ Examples:
                 project_dir = parent
                 break
 
-    # Resolve model shorthand to full model ID
-    resolved_model = resolve_model_id(args.model)
+    # Resolve the model for the spec phase with the SAME priority as every
+    # other phase: CLI arg > task_metadata.json (spec phase, incl. auto-profile
+    # phaseModels) > OpenAI-first default. Previously this hardcoded "sonnet",
+    # which forced the Claude SDK path on OpenAI-first installs even when the
+    # task specified an openai:* model (ModuleNotFoundError: claude_agent_sdk
+    # during the Windows E2E run on 22.12.2026). The build handoff below never
+    # passed --model for the same reason: run.py resolves models from
+    # task_metadata.json itself.
+    resolved_model = resolve_spec_phase_model(args.model, args.spec_dir)
 
     debug(
         "spec_runner",
