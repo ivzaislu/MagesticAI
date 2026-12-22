@@ -832,6 +832,7 @@ export const webAPI: API & { _isWebMode: boolean } = {
   // ========== Project Discovery ==========
   discoverProjects: (basePath: string, maxDepth?: number) =>
     get(`/files/discover?base_path=${encodeURIComponent(basePath)}${maxDepth ? `&max_depth=${maxDepth}` : ''}`),
+  getHomeInfo: () => get('/files/home'),
 
   // ========== Git Operations ==========
   getGitBranches: (projectPath: string) =>

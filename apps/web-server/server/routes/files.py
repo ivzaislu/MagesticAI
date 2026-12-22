@@ -8,15 +8,16 @@ Handles file operations for the Monaco editor:
 - Git diff viewing
 """
 
+import logging
 import mimetypes
+import os
 import re
 import subprocess
+import sys
 import urllib.parse
 from datetime import datetime
 from pathlib import Path
 from typing import Literal
-
-import logging
 
 from fastapi import APIRouter, HTTPException, Query, Request, status
 from fastapi.responses import FileResponse, HTMLResponse
@@ -231,6 +232,31 @@ class DiscoveredProject(BaseModel):
     has_claude_md: bool = False
 
 
+@router.get("/home")
+async def get_home_info():
+    """Platform info for path pickers in the UI.
+
+    Returns the server's home directory, the platform identifier and (on
+    Windows) the drive roots that exist, so the frontend can offer
+    sensible defaults instead of POSIX-only paths like ``/home``.
+    """
+    info: dict = {
+        "home": str(Path.home()),
+        "platform": sys.platform,
+    }
+    if sys.platform == "win32":
+        drives = []
+        for letter in "CDEFGHIJKLMNOPQRSTUVWXYZ":
+            root = f"{letter}:/"
+            try:
+                if os.path.exists(root):
+                    drives.append(f"{letter}:\\")
+            except OSError:
+                continue
+        info["drives"] = drives
+    return info
+
+
 @router.get("/discover")
 async def discover_projects(
     base_path: str = Query(..., description="Base directory to scan for projects"),
@@ -250,6 +276,18 @@ async def discover_projects(
 
     projects = []
 
+    # Directories that never contain user projects (OS/app noise). On
+    # Windows these live inside %USERPROFILE% and would make a home-dir
+    # scan slow and useless.
+    non_project_dirs = {'node_modules', '__pycache__', 'venv', '.venv',
+                        'dist', 'build', 'target', '.git'}
+    if sys.platform == "win32":
+        non_project_dirs |= {
+            'appdata', 'programdata', 'program files', 'program files (x86)',
+            'windows', '$recycle.bin', 'system volume information',
+            'msocache', 'windowsapps', 'onedrive',
+        }
+
     def scan_directory(dir_path: Path, current_depth: int):
         if current_depth > max_depth:
             return
@@ -260,10 +298,7 @@ async def discover_projects(
                     continue
 
                 # Skip hidden directories and common non-project dirs
-                if entry.name.startswith('.') or entry.name in (
-                    'node_modules', '__pycache__', 'venv', '.venv',
-                    'dist', 'build', 'target', '.git'
-                ):
+                if entry.name.startswith('.') or entry.name.lower() in non_project_dirs:
                     continue
 
                 # Check for project indicators
