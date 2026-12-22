@@ -65,6 +65,17 @@ interface TaskDetailModalProps {
   onOpenInbuiltTerminal?: (id: string, cwd: string) => void;
 }
 
+/**
+ * Join a backend-provided worktree path with the specs sub-path.
+ * Keeps the separator style of the backend path (Windows '\' vs POSIX '/')
+ * and avoids double separators.
+ */
+function joinWorktreeSpecsPath(worktreePath: string, specId: string): string {
+  const sep = worktreePath.includes('\\') ? '\\' : '/';
+  const base = worktreePath.replace(/[\\/]+$/, '');
+  return [base, '.openmagic-ai', 'specs', specId].join(sep);
+}
+
 export function TaskDetailModal({ open, task, onOpenChange, onSwitchToTerminals, onOpenInbuiltTerminal }: TaskDetailModalProps) {
   // Don't render anything if no task
   if (!task) {
@@ -760,7 +771,7 @@ function TaskDetailModalContent({ open, task, onOpenChange, onSwitchToTerminals,
                       task={task}
                       worktreeSpecsPath={
                         state.worktreeStatus?.exists && state.worktreeStatus.worktreePath && task.specId
-                          ? `${state.worktreeStatus.worktreePath}/.openmagic-ai/specs/${task.specId}`
+                          ? joinWorktreeSpecsPath(state.worktreeStatus.worktreePath, task.specId)
                           : undefined
                       }
                     />

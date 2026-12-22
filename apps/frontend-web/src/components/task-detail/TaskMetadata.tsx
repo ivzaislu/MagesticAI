@@ -238,7 +238,7 @@ export function TaskMetadata({ task }: TaskMetadataProps) {
                   <Tooltip key={idx}>
                     <TooltipTrigger asChild>
                       <Badge variant="secondary" className="text-xs font-mono cursor-help">
-                        {file.split('/').pop()}
+                        {file.split(/[/\\]/).pop()}
                       </Badge>
                     </TooltipTrigger>
                     <TooltipContent side="top" className="font-mono text-xs">

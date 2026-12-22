@@ -333,7 +333,13 @@ export function CLIAccountCard({
       {!status.authenticated && !isLoginPolling && (
         <div className="px-3 pb-2 pt-0">
           <span className="text-xs text-muted-foreground">
-            {t('integrations.credentialsDetected')}: <code className="font-mono text-xs">~/.{cli}/</code>
+            {t('integrations.credentialsDetected')}
+            {status.credentialsPath && (
+              <>
+                {': '}
+                <code className="font-mono text-xs break-all">{status.credentialsPath}</code>
+              </>
+            )}
           </span>
         </div>
       )}
