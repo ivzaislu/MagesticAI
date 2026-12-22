@@ -7,11 +7,14 @@ import re
 import shlex
 import shutil
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 
 from fastapi import APIRouter, Query
 from pydantic import BaseModel, Field
+
+from ..cli_paths import resolve_cli_binary
 
 router = APIRouter()
 
@@ -368,6 +371,120 @@ async def pull_ollama_model(request: PullModelRequest):
 # Claude Code CLI Routes
 # ============================================
 
+def _find_binary(name: str) -> str | None:
+    """Locate a CLI binary: shutil.which first, then platform candidates.
+
+    Delegates to :func:`server.cli_paths.resolve_cli_binary`: on Windows
+    bash is NEVER used (npm %APPDATA% shims, WinGet Links, etc. are checked),
+    on POSIX the `bash -l -c "which <name>"` login-shell fallback is kept so
+    PATH entries set in .bashrc/.profile are found.
+    """
+    return resolve_cli_binary(name)
+
+
+def _install_claude_code_windows() -> dict:
+    """Windows install path for Claude Code CLI (no bash, no fnm).
+
+    Uses native npm.cmd directly:
+    1. If claude is already installed (PATH or %APPDATA%\\npm) → done
+    2. If npm is missing → honest error (manual Node.js install / winget)
+    3. npm.cmd install -g @anthropic-ai/claude-code
+    4. Verify with claude --version
+    """
+    import logging
+    log = logging.getLogger(__name__)
+
+    # Step 1: Check if claude is already installed
+    claude_path = _find_binary("claude")
+    if claude_path:
+        try:
+            result = subprocess.run(
+                [claude_path, "--version"],
+                capture_output=True, text=True, timeout=10,
+            )
+            if result.returncode == 0:
+                return {
+                    "success": True,
+                    "data": {
+                        "message": "Claude Code CLI is already installed",
+                        "version": result.stdout.strip(),
+                        "steps_completed": ["already-installed"],
+                    },
+                }
+        except Exception:
+            pass
+
+    # Step 2: npm must be present — there is no safe automatic Node.js
+    # install on Windows (fnm/curl|bash are POSIX-only), so tell the user.
+    npm_path = shutil.which("npm.cmd") or shutil.which("npm")
+    if not npm_path:
+        return {
+            "success": False,
+            "error": (
+                "not supported on Windows: Node.js/npm not found. "
+                "Install Node.js LTS manually from https://nodejs.org or run "
+                "'winget install OpenJS.NodeJS.LTS', then retry."
+            ),
+        }
+
+    # Step 3: Install Claude Code CLI via npm (native, no login shell)
+    steps_completed: list[str] = ["node-present"]
+    try:
+        log.info("Installing Claude Code CLI via npm.cmd...")
+        result = subprocess.run(
+            [npm_path, "install", "-g", "@anthropic-ai/claude-code"],
+            capture_output=True,
+            text=True,
+            timeout=180,
+        )
+        if result.returncode != 0:
+            return {
+                "success": False,
+                "error": f"Failed at step 'Install Claude Code': {result.stderr.strip()}",
+            }
+        steps_completed.append("claude-code")
+        log.info("Claude Code CLI installed")
+    except subprocess.TimeoutExpired:
+        return {"success": False, "error": "npm install timed out (180s)"}
+    except Exception as e:
+        return {"success": False, "error": f"Failed at step 'Install Claude Code': {e}"}
+
+    # Step 4: Verify installation (fresh install lands in %APPDATA%\npm,
+    # which _find_binary already checks even if it's not on the current PATH)
+    claude_path = _find_binary("claude")
+    if not claude_path:
+        return {
+            "success": False,
+            "error": (
+                "Installation completed but claude was not found on PATH or "
+                "in %APPDATA%\\npm. You may need to restart the app."
+            ),
+        }
+    try:
+        result = subprocess.run(
+            [claude_path, "--version"],
+            capture_output=True, text=True, timeout=10,
+        )
+        if result.returncode == 0:
+            return {
+                "success": True,
+                "data": {
+                    "message": "Claude Code CLI installed successfully",
+                    "version": result.stdout.strip(),
+                    "steps_completed": steps_completed,
+                },
+            }
+        return {
+            "success": False,
+            "error": f"Installation completed but verification failed: {result.stderr.strip()}",
+        }
+    except Exception as e:
+        return {
+            "success": False,
+            "error": f"Installation completed but verification failed: {e}",
+        }
+
+
 claude_code_router = APIRouter()
 
 
@@ -378,22 +495,11 @@ async def check_claude_code_version():
     Returns data directly (not wrapped in {success, data}) because
     the frontend api-client.ts adds that wrapper automatically.
 
-    Uses shutil.which for fast PATH lookup, falling back to login shell
-    only when the binary isn't on the non-login PATH.
+    Uses shutil.which for fast PATH lookup. POSIX falls back to a login
+    shell (PATH may live in .bashrc/.profile); Windows checks known npm
+    install locations instead and never spawns bash.
     """
-    claude_path = shutil.which("claude")
-
-    # Fallback: try login shell in case PATH is set in .bashrc/.profile
-    if not claude_path:
-        try:
-            result = subprocess.run(
-                ["bash", "-l", "-c", "which claude"],
-                capture_output=True, text=True, timeout=5,
-            )
-            if result.returncode == 0:
-                claude_path = result.stdout.strip()
-        except Exception:
-            pass
+    claude_path = _find_binary("claude")
 
     if claude_path:
         try:
@@ -437,9 +543,13 @@ async def install_claude_code():
     5. Verify installation
 
     All commands use `bash -l -c` so login profile PATH changes are visible.
+    On Windows a dedicated native path is used (npm.cmd directly, no bash).
     """
     import logging
     log = logging.getLogger(__name__)
+
+    if sys.platform == "win32":
+        return _install_claude_code_windows()
 
     steps_completed: list[str] = []
 

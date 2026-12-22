@@ -45,6 +45,7 @@ Claude models, the matching provider client otherwise); use
 | Синк файлов worktree → spec | `apps/web-server/server/services/agent_service.py` (`_sync_worktree_files`) |
 | In-app терминал (PTY) | `apps/web-server/server/pty/`: `backends.py` (PosixPtyBackend/ptyprocess, WinPtyBackend/pywinpty ConPTY), `shells.py` (platform default shell), `session.py` (PTYSession), WS-роут `server/websockets/terminal.py` |
 | TTY stdin при запуске агентов | `apps/web-server/server/services/tty_compat.py` (`agent_tty_stdin`: POSIX pty / Windows DEVNULL) |
+| Кроссплатформенный поиск CLI-бина | `apps/web-server/server/cli_paths.py` (`resolve_cli_binary`: which → POSIX bash-fallback → платформенные кандидаты; bash НИКОГДА на win32) |
 | Вход без токена на локальной машине | `APP_TRUST_LOCALHOST` (`apps/web-server/server/auth.py` `_is_trusted_localhost`; ставит `scripts/install-windows.ps1`) |
 | Platform-пути для UI (home/диски) | `GET /api/files/home` (`apps/web-server/server/routes/files.py`); использует `AddProjectModal` |
 | Git worktree изоляция | `apps/backend/cli/worktree.py` |

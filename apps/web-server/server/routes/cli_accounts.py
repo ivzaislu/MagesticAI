@@ -13,12 +13,15 @@ import os
 import shlex
 import shutil
 import subprocess
+import sys
 import threading
 import time
 from pathlib import Path
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
+
+from ..cli_paths import resolve_cli_binary
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -81,31 +84,32 @@ def _validate_cli(cli: str) -> None:
         raise HTTPException(status_code=400, detail=f"Unsupported CLI: {cli}. Must be one of: {', '.join(SUPPORTED_CLIS)}")
 
 
+def _find_cli_binary(binary: str) -> str | None:
+    """Locate a CLI binary without depending on a login shell.
+
+    Delegates to :func:`server.cli_paths.resolve_cli_binary`: shutil.which
+    first, then Windows candidates (%APPDATA%\\npm shims, WinGet Links).
+    The `bash -l -c "which <binary>"` fallback is kept for POSIX only —
+    bash is never spawned on Windows.
+    """
+    return resolve_cli_binary(binary)
+
+
 def _detect_cli_version(cli: str) -> str | None:
     """Detect if a CLI is installed and return its version string.
 
     Uses shutil.which for fast PATH lookup. For Node.js CLIs with slow
     startup (e.g. Gemini ~4s), reads version from package.json instead.
-    Falls back to bash -l -c only when the binary isn't on the non-login PATH.
+    POSIX falls back to `bash -l -c` when the binary isn't on the
+    non-login PATH; Windows checks %APPDATA%\\npm candidates instead.
     """
     cfg = CLI_CONFIG[cli]
     binary = cfg["binary"]
 
     # Fast path: check if binary is on PATH without spawning a shell
-    bin_path = shutil.which(binary)
+    bin_path = _find_cli_binary(binary)
     if not bin_path:
-        # Fallback: try login shell in case PATH is set in .bashrc/.profile
-        try:
-            result = subprocess.run(
-                ["bash", "-l", "-c", f"which {shlex.quote(binary)}"],
-                capture_output=True, text=True, timeout=5,
-            )
-            if result.returncode == 0 and result.stdout.strip():
-                bin_path = result.stdout.strip()
-            else:
-                return None
-        except Exception:
-            return None
+        return None
 
     # For npm-installed CLIs, try reading version from package.json
     # (avoids slow Node.js startup, e.g. gemini --version takes ~4s)
@@ -113,10 +117,15 @@ def _detect_cli_version(cli: str) -> str | None:
     if pkg_version:
         return pkg_version
 
-    # Run version command directly (no login shell overhead)
+    # Run version command directly (no login shell overhead). Prefer the
+    # resolved binary path — on Windows it's usually a .cmd shim that can't
+    # be launched by bare name.
+    cmd_parts = cfg["version_cmd"].split()
+    if bin_path:
+        cmd_parts = [bin_path] + cmd_parts[1:]
     try:
         result = subprocess.run(
-            cfg["version_cmd"].split(),
+            cmd_parts,
             capture_output=True,
             text=True,
             timeout=5,
@@ -653,6 +662,76 @@ async def start_cli_login_terminal(cli: str):
     }
 
 
+def _install_or_update_cli_windows(cli: str) -> dict:
+    """Windows install/update path: native npm.cmd, no bash.
+
+    Same response contract as the POSIX branch:
+    {success, version, wasUpdate, message} or {success: False, error}.
+    """
+    cfg = CLI_CONFIG[cli]
+    package = cfg["npm_package"]
+
+    # Check existing version (to determine install vs update)
+    old_version = _detect_cli_version(cli)
+    was_update = old_version is not None
+
+    # Step 1: Node.js + npm must be present — there is no safe automatic
+    # Node.js install on Windows (fnm/curl|bash are POSIX-only).
+    node_path = shutil.which("node")
+    npm_path = shutil.which("npm.cmd") or shutil.which("npm")
+    if not node_path or not npm_path:
+        return {
+            "success": False,
+            "error": (
+                "not supported on Windows: Node.js/npm not found. "
+                "Install Node.js LTS manually from https://nodejs.org or run "
+                "'winget install OpenJS.NodeJS.LTS', then retry."
+            ),
+        }
+
+    # Step 2: Install/update via npm (native, no login shell)
+    try:
+        logger.info(f"[{cli}] Running npm install -g {package}...")
+        install_result = subprocess.run(
+            [npm_path, "install", "-g", package],
+            capture_output=True, text=True, timeout=120,
+        )
+        if install_result.returncode != 0:
+            error_msg = install_result.stderr.strip() or install_result.stdout.strip()
+            return {
+                "success": False,
+                "error": f"npm install failed: {error_msg}",
+            }
+    except subprocess.TimeoutExpired:
+        return {
+            "success": False,
+            "error": "Installation timed out after 120 seconds.",
+        }
+    except Exception as e:
+        return {
+            "success": False,
+            "error": f"Installation failed: {e}",
+        }
+
+    # Step 3: Verify installation
+    new_version = _detect_cli_version(cli)
+    if not new_version:
+        return {
+            "success": False,
+            "error": f"{cli} not found after installation. You may need to restart your shell.",
+        }
+
+    action = "updated" if was_update else "installed"
+    logger.info(f"[{cli}] Successfully {action}: {new_version}")
+
+    return {
+        "success": True,
+        "version": new_version,
+        "wasUpdate": was_update,
+        "message": f"{cli.capitalize()} CLI {action} successfully ({new_version})",
+    }
+
+
 @router.post("/cli-accounts/{cli}/install")
 def install_or_update_cli(cli: str):
     """Install or update a CLI tool via npm.
@@ -662,8 +741,14 @@ def install_or_update_cli(cli: str):
     2. npm install -g <package> (works for both install and update)
     3. Verify with <cli> --version
     4. Return {success, version, wasUpdate}
+
+    On Windows a dedicated native path is used (npm.cmd directly, no bash).
     """
     _validate_cli(cli)
+
+    if sys.platform == "win32":
+        return _install_or_update_cli_windows(cli)
+
     cfg = CLI_CONFIG[cli]
     package = cfg["npm_package"]
 
