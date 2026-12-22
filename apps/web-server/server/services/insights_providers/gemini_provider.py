@@ -7,11 +7,10 @@ Runs `gemini --prompt "<message>"` as a subprocess.
 import asyncio
 import logging
 import os
-import shlex
-import shutil
 import time
 from pathlib import Path
 
+from ...cli_paths import resolve_cli_binary
 from ...websockets.events import broadcast_event
 from .base import ProviderInfo, ProviderModel, ProviderStrategy
 
@@ -33,9 +32,9 @@ class GeminiProvider(ProviderStrategy):
     async def detect(self) -> ProviderInfo:
         from ...routes.cli_accounts import _detect_gemini_credentials
 
-        # Fast path: just check if gemini binary exists on PATH
-        # (running `gemini --version` takes ~3s due to Node.js startup)
-        installed = shutil.which("gemini") is not None
+        # Fast path: check well-known install locations without spawning a
+        # shell (running `gemini --version` takes ~3s due to Node.js startup)
+        installed = resolve_cli_binary("gemini") is not None
 
         authenticated, auth_method, _ = (False, None, None)
         if installed:
@@ -59,8 +58,6 @@ class GeminiProvider(ProviderStrategy):
         model_config: dict | None,
         conversation_history: list[dict] | None,
     ) -> str:
-        cmd = ["bash", "-l", "-c"]
-
         effective_model = model or (model_config or {}).get("model", "gemini-2.5-flash")
 
         # Build prompt with conversation context for stateless CLI
@@ -74,9 +71,18 @@ class GeminiProvider(ProviderStrategy):
             if context_parts:
                 full_prompt = "\n".join(context_parts) + f"\n[user]: {message}"
 
-        gemini_cmd = f"gemini --model {shlex.quote(effective_model)} --prompt {shlex.quote(full_prompt)}"
+        gemini_bin = resolve_cli_binary("gemini")
+        if not gemini_bin:
+            # Graceful skip: background feature, CLI not installed here.
+            logger.warning("[GeminiProvider] gemini CLI not found; skipping")
+            await broadcast_event("insights:chunk", {
+                "projectId": project_id,
+                "type": "error",
+                "error": "Gemini CLI not found on this machine",
+            })
+            return ""
 
-        cmd.append(gemini_cmd)
+        cmd = [gemini_bin, "--model", effective_model, "--prompt", full_prompt]
 
         env = os.environ.copy()
         env["PYTHONUNBUFFERED"] = "1"

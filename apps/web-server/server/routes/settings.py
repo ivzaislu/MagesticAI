@@ -7,8 +7,7 @@ Handles reading and writing application configuration.
 import json
 import logging
 import os
-import shutil
-import subprocess
+import sys
 import threading
 import time
 from pathlib import Path
@@ -32,6 +31,7 @@ MemoryEmbeddingProviderType = Literal[
     "openai", "voyage", "azure_openai", "ollama", "google", "openrouter"
 ]
 
+from ..cli_paths import resolve_cli_binary
 from ..config import get_settings
 from ..pty.shells import get_default_shell
 
@@ -717,12 +717,23 @@ async def detect_local_llm_providers():
         if shutil.which("jan"):
             result["installed"] = True
             result["detected"] = True
-        # Check common install locations
+        # Check common install locations (platform-aware)
         jan_paths = [
             Path("/opt/jan/jan"),
             Path.home() / ".local" / "bin" / "jan",
             Path("/usr/bin/jan"),
         ]
+        if sys.platform == "win32":
+            # Jan is an Electron app: NSIS default + portable + Program Files
+            local_appdata = os.environ.get("LOCALAPPDATA")
+            if local_appdata:
+                jan_paths.extend([
+                    Path(local_appdata) / "Programs" / "jan" / "Jan.exe",
+                    Path(local_appdata) / "jan" / "Jan.exe",
+                ])
+            program_files = os.environ.get("PROGRAMFILES")
+            if program_files:
+                jan_paths.append(Path(program_files) / "Jan" / "Jan.exe")
         for p in jan_paths:
             if p.exists():
                 result["installed"] = True
@@ -2302,17 +2313,10 @@ async def get_auth_status():
     # Also check env var fallback
     env_token = os.environ.get("CLAUDE_CODE_OAUTH_TOKEN")
 
-    # Verify Claude CLI is actually installed before reporting hasToken
-    claude_installed = shutil.which("claude") is not None
-    if not claude_installed:
-        try:
-            result = subprocess.run(
-                ["bash", "-l", "-c", "which claude"],
-                capture_output=True, text=True, timeout=5,
-            )
-            claude_installed = result.returncode == 0
-        except Exception:
-            pass
+    # Verify Claude CLI is actually installed before reporting hasToken.
+    # shutil.which first; login-shell fallback runs on POSIX only; also
+    # checks well-known install locations (e.g. npm global prefix on Windows).
+    claude_installed = resolve_cli_binary("claude") is not None
 
     return {
         "hasToken": (has_token or bool(env_token)) and claude_installed,

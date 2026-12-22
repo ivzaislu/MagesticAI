@@ -8,12 +8,11 @@ import asyncio
 import json
 import logging
 import os
-import shutil
-import subprocess
 import time
 from datetime import datetime
 from pathlib import Path
 
+from ...cli_paths import resolve_cli_binary
 from ...websockets.events import broadcast_event
 from .base import ProviderInfo, ProviderModel, ProviderStrategy
 
@@ -37,36 +36,20 @@ class ClaudeProvider(ProviderStrategy):
     # Detection (reuses InsightsService._resolve_claude_path logic)
     # ------------------------------------------------------------------
 
-    def _resolve_claude_path(self) -> str:
+    def _resolve_claude_path(self) -> str | None:
+        """Resolve the claude binary cross-platform; None when not installed.
+
+        Uses shutil.which first, then well-known install locations (npm
+        global prefix on Windows, ~/.local/bin etc. on POSIX) and a
+        login-shell fallback on POSIX only.
+        """
         if self._claude_path:
             return self._claude_path
 
-        path = shutil.which("claude")
+        path = resolve_cli_binary("claude")
         if path:
             self._claude_path = path
-            return path
-
-        try:
-            result = subprocess.run(
-                ["bash", "-l", "-c", "which claude"],
-                capture_output=True, text=True, timeout=5,
-            )
-            if result.returncode == 0 and result.stdout.strip():
-                self._claude_path = result.stdout.strip()
-                return self._claude_path
-        except (subprocess.SubprocessError, OSError):
-            pass
-
-        home = Path.home()
-        for candidate in [
-            home / ".local" / "bin" / "claude",
-            Path("/usr/local/bin/claude"),
-        ]:
-            if candidate.exists():
-                self._claude_path = str(candidate)
-                return self._claude_path
-
-        return "claude"
+        return path
 
     def _resolve_claude_token(self) -> tuple[str | None, str | None, str | None]:
         from ...config import get_settings
@@ -111,7 +94,7 @@ class ClaudeProvider(ProviderStrategy):
 
     async def detect(self) -> ProviderInfo:
         claude_bin = self._resolve_claude_path()
-        available = shutil.which(claude_bin) is not None or claude_bin != "claude"
+        available = claude_bin is not None
 
         token, _, profile_name = self._resolve_claude_token()
         auth = None
@@ -141,6 +124,16 @@ class ClaudeProvider(ProviderStrategy):
         conversation_history: list[dict] | None,
     ) -> str:
         claude_bin = self._resolve_claude_path()
+        if not claude_bin:
+            # Graceful skip: background feature, CLI not installed here.
+            logger.warning("[ClaudeProvider] claude CLI not found; skipping")
+            await broadcast_event("insights:chunk", {
+                "projectId": project_id,
+                "type": "error",
+                "error": "Claude CLI not found on this machine",
+            })
+            return ""
+
         cmd = [
             claude_bin,
             "--print",

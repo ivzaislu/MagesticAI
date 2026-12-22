@@ -7,11 +7,10 @@ Runs `codex exec --model <model> "<message>"` as a subprocess.
 import asyncio
 import logging
 import os
-import shlex
-import subprocess
 import time
 from pathlib import Path
 
+from ...cli_paths import resolve_cli_binary
 from ...websockets.events import broadcast_event
 from .base import ProviderInfo, ProviderModel, ProviderStrategy
 
@@ -59,8 +58,6 @@ class CodexProvider(ProviderStrategy):
         model_config: dict | None,
         conversation_history: list[dict] | None,
     ) -> str:
-        cmd = ["bash", "-l", "-c"]
-
         effective_model = model or (model_config or {}).get("model", "gpt-5.3-codex")
 
         # Build prompt with conversation context for stateless CLI
@@ -74,9 +71,18 @@ class CodexProvider(ProviderStrategy):
             if context_parts:
                 full_prompt = "\n".join(context_parts) + f"\n[user]: {message}"
 
-        codex_cmd = f"codex exec --model {shlex.quote(effective_model)} {shlex.quote(full_prompt)}"
+        codex_bin = resolve_cli_binary("codex")
+        if not codex_bin:
+            # Graceful skip: background feature, CLI not installed here.
+            logger.warning("[CodexProvider] codex CLI not found; skipping")
+            await broadcast_event("insights:chunk", {
+                "projectId": project_id,
+                "type": "error",
+                "error": "Codex CLI not found on this machine",
+            })
+            return ""
 
-        cmd.append(codex_cmd)
+        cmd = [codex_bin, "exec", "--model", effective_model, full_prompt]
 
         env = os.environ.copy()
         env["PYTHONUNBUFFERED"] = "1"
