@@ -5,6 +5,7 @@ Handles CRUD operations for projects (git repositories that OpenMagic AI manages
 """
 
 import json
+import re
 from datetime import datetime
 from pathlib import Path
 from typing import Literal
@@ -655,10 +656,26 @@ async def update_project_settings(project_id: str, settings: ProjectSettingsUpda
         )
 
 
+def extract_spec_name_from_worktree_path(wt_path: str) -> str | None:
+    """Extract the spec name from a git worktree path.
+
+    ``git worktree list --porcelain`` prints backslash-separated paths on
+    Windows (``G:\\proj\\.openmagic-ai\\worktrees\\tasks\\001-feature``),
+    so normalize separators to ``/`` before matching. POSIX paths
+    (``/home/user/proj/.openmagic-ai/worktrees/tasks/001-feature``) are
+    unaffected by the normalization.
+
+    Returns the spec name (last path segment after ``worktrees/tasks/``)
+    or ``None`` if the path is not an openmagic-ai task worktree.
+    """
+    normalized = wt_path.replace("\\", "/")
+    spec_match = re.search(r'/\.openmagic-ai/worktrees/tasks/([^/]+)$', normalized)
+    return spec_match.group(1) if spec_match else None
+
+
 @router.get("/{project_id}/worktrees")
 async def list_project_worktrees(project_id: str):
     """List worktrees for a project with detailed stats."""
-    import re
     import subprocess
 
     projects = load_projects()
@@ -723,11 +740,9 @@ async def list_project_worktrees(project_id: str):
 
             # Extract spec name from path (e.g., .openmagic-ai/worktrees/tasks/001-feature)
             # Pattern: openmagic-ai worktrees are in .openmagic-ai/worktrees/tasks/{spec-name}
-            spec_match = re.search(r'/\.openmagic-ai/worktrees/tasks/([^/]+)$', wt_path)
-            if not spec_match:
+            spec_name = extract_spec_name_from_worktree_path(wt_path)
+            if not spec_name:
                 continue
-
-            spec_name = spec_match.group(1)
 
             # Get diff stats between base branch and worktree branch
             try:
