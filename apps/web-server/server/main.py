@@ -20,7 +20,6 @@ from .auth import TokenAuthMiddleware
 from .config import get_settings
 from .database.engine import init_db
 from .logging_config import setup_logging
-from .services.skills_service import init_skills_service
 from .routes import (
     api_keys,
     audit,
@@ -38,10 +37,11 @@ from .routes import (
     tasks,
     terminal,
 )
-from .routes import logs as logs_routes
 from .routes import cli_accounts as cli_accounts_routes
 from .routes import llm_endpoints as llm_endpoints_routes
+from .routes import logs as logs_routes
 from .routes import settings as settings_routes
+from .services.skills_service import init_skills_service
 from .websockets import events as events_ws
 from .websockets import logs as logs_ws
 from .websockets import progress as progress_ws
@@ -92,10 +92,21 @@ async def lifespan(app: FastAPI):
     ci_monitor = get_ci_monitor_service()
     ci_monitor.start()
 
+    # Start the LLM endpoint discovery refresher (keeps models_json and
+    # last_seen_at of auto-discovered endpoints current). Disable with
+    # LLM_DISCOVERY_ENABLED=false.
+    from .services.endpoint_discovery_service import (
+        get_endpoint_discovery_service,
+    )
+
+    endpoint_discovery = get_endpoint_discovery_service()
+    endpoint_discovery.start()
+
     yield
 
     # Shutdown
     logger.info("Shutting down OpenMagic AI Web Server...")
+    await endpoint_discovery.stop()
     await ci_monitor.stop()
 
 

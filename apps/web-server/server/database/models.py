@@ -18,6 +18,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     func,
+    text,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
@@ -380,6 +381,13 @@ class LLMEndpoint(Base):
     api_key: Mapped[str | None] = mapped_column(Text, nullable=True)
     default_model: Mapped[str] = mapped_column(String(255), nullable=False)
     headers_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # Auto-discovery fields (added by _ensure_llm_endpoint_columns migration
+    # in database/engine.py for databases created before these columns existed)
+    auto_discovered: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=text("0")
+    )
+    models_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    last_seen_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime, nullable=False, server_default=func.now()
     )

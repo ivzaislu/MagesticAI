@@ -38,6 +38,7 @@ Claude models, the matching provider client otherwise); use
 | Задача | Где искать |
 |---|---|
 | CI-монитор (авто-фикс красных проверок PR) | `apps/web-server/server/services/ci_monitor_service.py` (обнаружение, фикс-раунды, пуш, `ci_monitor_state.json` в spec-директории задачи); тесты `apps/web-server/tests/test_ci_monitor_service.py` |
+| Поиск локальных LLM-эндпоинтов | `apps/web-server/server/services/llm_discovery.py` (сканер: Ollama/LM Studio/llama.cpp/vLLM/TabbyAPI + env `LLM_DISCOVERY_HOSTS`), роут `POST /api/llm-endpoints/discover` в `server/routes/llm_endpoints.py`, фоновый re-скан auto-строк `server/services/endpoint_discovery_service.py` (env `LLM_DISCOVERY_ENABLED`/`LLM_DISCOVERY_INTERVAL_MINUTES`); миграция колонок `llm_endpoints` — `_ensure_llm_endpoint_columns` в `server/database/engine.py`; тесты `tests/test_llm_endpoint_discovery.py` |
 | Логика агента (planner/coder/QA) | `apps/backend/agents/`, промпты `apps/backend/prompts/` |
 | LLM-провайдеры | `apps/backend/providers/factory.py` (`create_llm_client`), agentic-цикл OpenAI-пути `providers/openai_compatible_agentic.py` |
 | Инструменты агента (definitions/executor) | `apps/backend/tools/definitions.py`, `apps/backend/tools/executor.py`; security-парсер команд `apps/backend/security/parser.py` |
