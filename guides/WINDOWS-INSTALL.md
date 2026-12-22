@@ -187,3 +187,10 @@ WSL distribution also runs the stack (systemd units `openmagic-web` /
 ```bash
 sudo systemctl disable --now openmagic-web openmagic-frontend
 ```
+
+---
+
+## Other platforms
+
+- **Linux** (native, systemd): see [LINUX-INSTALL.md](LINUX-INSTALL.md)
+- **macOS** (native, launchd): see [MACOS-INSTALL.md](MACOS-INSTALL.md)
