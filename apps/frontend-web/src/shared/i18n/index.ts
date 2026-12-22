@@ -34,6 +34,17 @@ import ptBRDialogs from './locales/pt-BR/dialogs.json';
 import ptBRTaskReview from './locales/pt-BR/taskReview.json';
 import ptBRTerminal from './locales/pt-BR/terminal.json';
 
+// Import Russian translation resources
+import ruCommon from './locales/ru/common.json';
+import ruNavigation from './locales/ru/navigation.json';
+import ruSettings from './locales/ru/settings.json';
+import ruTasks from './locales/ru/tasks.json';
+import ruWelcome from './locales/ru/welcome.json';
+import ruOnboarding from './locales/ru/onboarding.json';
+import ruDialogs from './locales/ru/dialogs.json';
+import ruTaskReview from './locales/ru/taskReview.json';
+import ruTerminal from './locales/ru/terminal.json';
+
 export const defaultNS = 'common';
 
 export const resources = {
@@ -69,6 +80,17 @@ export const resources = {
     dialogs: ptBRDialogs,
     taskReview: ptBRTaskReview,
     terminal: ptBRTerminal
+  },
+  ru: {
+    common: ruCommon,
+    navigation: ruNavigation,
+    settings: ruSettings,
+    tasks: ruTasks,
+    welcome: ruWelcome,
+    onboarding: ruOnboarding,
+    dialogs: ruDialogs,
+    taskReview: ruTaskReview,
+    terminal: ruTerminal
   }
 } as const;
 

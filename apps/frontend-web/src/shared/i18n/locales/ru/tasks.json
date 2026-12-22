@@ -1,0 +1,200 @@
+{
+  "status": {
+    "backlog": "Бэклог",
+    "todo": "К выполнению",
+    "in_progress": "В работе",
+    "review": "Проверка",
+    "complete": "Завершено",
+    "archived": "В архиве"
+  },
+  "actions": {
+    "start": "Запустить",
+    "stop": "Остановить",
+    "recover": "Восстановить",
+    "resume": "Возобновить",
+    "archive": "В архив",
+    "delete": "Удалить",
+    "view": "Подробнее"
+  },
+  "labels": {
+    "running": "Выполняется",
+    "aiReview": "Проверка ИИ",
+    "needsReview": "Требует проверки",
+    "pending": "Ожидание",
+    "stuck": "Застряла",
+    "incomplete": "Не завершено",
+    "recovering": "Восстановление...",
+    "needsRecovery": "Требуется восстановление",
+    "needsResume": "Требуется возобновление",
+    "recovered": "Задача восстановлена",
+    "recoveryFailed": "Не удалось восстановить задачу"
+  },
+  "reviewReason": {
+    "completed": "Завершено",
+    "hasErrors": "Есть ошибки",
+    "qaIssues": "Проблемы QA",
+    "approvePlan": "Утвердить план"
+  },
+  "tooltips": {
+    "archiveTask": "Архивировать задачу",
+    "archiveAllDone": "Архивировать все выполненные задачи"
+  },
+  "creation": {
+    "title": "Создать новую задачу",
+    "description": "Опишите, что вы хотите создать",
+    "placeholder": "Опишите вашу задачу..."
+  },
+  "empty": {
+    "title": "Задач пока нет",
+    "description": "Создайте первую задачу, чтобы начать"
+  },
+  "kanban": {
+    "emptyBacklog": "Задачи не запланированы",
+    "emptyBacklogHint": "Добавьте задачу, чтобы начать",
+    "emptyInProgress": "Ничего не выполняется",
+    "emptyInProgressHint": "Запустите задачу из бэклога",
+    "emptyAiReview": "Нет задач на проверке",
+    "emptyAiReviewHint": "ИИ проверит выполненные задачи",
+    "emptyHumanReview": "Нечего проверять",
+    "emptyHumanReviewHint": "Задачи ждут вашего одобрения здесь",
+    "emptyDone": "Нет завершённых задач",
+    "emptyDoneHint": "Здесь появляются одобренные задачи",
+    "emptyDefault": "Нет задач",
+    "dropHere": "Перетащите сюда",
+    "showArchived": "Показать архив",
+    "archiveFailed": "Не удалось архивировать задачи",
+    "archiveSuccess": "Задачи архивированы"
+  },
+  "execution": {
+    "phases": {
+      "idle": "Простой",
+      "planning": "Планирование",
+      "planReview": "Проверка плана",
+      "coding": "Написание кода",
+      "reviewing": "Проверка",
+      "fixing": "Исправление",
+      "complete": "Завершено",
+      "failed": "Ошибка"
+    },
+    "labels": {
+      "interrupted": "Прервано",
+      "progress": "Прогресс",
+      "progressWithStatus": "Прогресс ({{status}})",
+      "entry": "запись",
+      "entries": "записи"
+    },
+    "progressStatus": {
+      "idle": "простой",
+      "planning": "планирование",
+      "planCompleted": "планирование завершено",
+      "coding": "написание кода",
+      "reviewing": "проверка",
+      "fixing": "исправление проблем",
+      "complete": "завершено",
+      "failed": "ошибка"
+    },
+    "shortPhases": {
+      "plan": "План",
+      "code": "Код",
+      "qa": "QA"
+    }
+  },
+  "files": {
+    "title": "Файлы",
+    "tab": "Файлы",
+    "noSpecPath": "Нет доступных spec-файлов",
+    "noFiles": "Файлы не найдены",
+    "loading": "Загрузка файлов...",
+    "loadingContent": "Загрузка содержимого...",
+    "errorLoading": "Не удалось загрузить файлы",
+    "errorLoadingContent": "Не удалось загрузить содержимое файла",
+    "retry": "Повторить",
+    "selectFile": "Выберите файл, чтобы просмотреть его содержимое",
+    "openInIDE": "Открыть в IDE",
+    "downloadFile": "Скачать файл",
+    "previewInBrowser": "Предпросмотр в браузере",
+    "backToParent": "Назад"
+  },
+  "metadata": {
+    "severity": "важность"
+  },
+  "skills": {
+    "title": "Навыки ИИ",
+    "description": "Выберите навыки, которые направят ИИ-агента с помощью специализированных знаний",
+    "browseTab": "Обзор",
+    "searchTab": "Поиск",
+    "suggestionsTab": "Рекомендации",
+    "selectCategory": "Выберите категорию для просмотра навыков",
+    "categoryCount": "{{count}}",
+    "searchPlaceholder": "Поиск навыков...",
+    "clearSearch": "Очистить поиск",
+    "noResults": "Навыки не найдены",
+    "analyzing": "Анализ…",
+    "loadingSuggestions": "Анализ описания задачи...",
+    "noSuggestions": "Нет рекомендаций для этого описания",
+    "selectedCount": "{{count}}/{{max}} навыков выбрано",
+    "selected_one": "Выбран {{count}} навык",
+    "selected_other": "Выбрано {{count}} навыков",
+    "maximumReached": "Достигнут максимум",
+    "maxSkillsReached": "Достигнут максимум {{max}} навыков",
+    "noSkillsSelected": "Навыки не выбраны",
+    "selectSkill": "{{name}}",
+    "removeSkill": "Удалить навык",
+    "relevanceMatch": "Соответствие {{score}}%",
+    "categories": "Категории",
+    "allSkills": "Все навыки",
+    "showPreview": "Показать предпросмотр",
+    "hidePreview": "Скрыть предпросмотр",
+    "expandSection": "Показать навыки ИИ",
+    "collapseSection": "Скрыть навыки ИИ"
+  },
+  "createPR": {
+    "title": "Создать Pull Request",
+    "description": "Настройте и создайте pull request для изменений этой задачи",
+    "targetRepo": "Целевой репозиторий",
+    "yourRepo": "Ваш репозиторий",
+    "upstreamRepo": "Upstream-репозиторий (оригинал)",
+    "baseBranch": "Базовая ветка",
+    "prTitle": "Заголовок PR",
+    "prDescription": "Описание",
+    "draft": "Создать как черновик",
+    "submit": "Создать Pull Request",
+    "cancel": "Отмена",
+    "creating": "Создание PR...",
+    "detectingFork": "Определение информации о репозитории...",
+    "forkDetectionFailed": "Не удалось определить информацию о форке (будут использоваться значения по умолчанию)",
+    "success": "Pull Request создан",
+    "createdSuccessfully": "успешно создан",
+    "failed": "Не удалось создать PR"
+  },
+  "ship": {
+    "button": "Отправить",
+    "confirmTitle": "Отправить эту задачу?",
+    "confirmDescription": "Это создаст pull request, опубликует комментарий с итогами в связанной issue на GitHub и закроет её. PR останется открытым — вы объедините его вручную на GitHub.",
+    "confirmAction": "Отправить",
+    "cancel": "Отмена",
+    "shipping": "Отправка...",
+    "success": "Задача отправлена",
+    "failed": "Не удалось отправить"
+  },
+  "publish": {
+    "button": "Опубликовать на GitHub",
+    "confirmTitle": "Опубликовать эту задачу на GitHub?",
+    "confirmDescription": "Создаст отдельную ветку из текущего состояния проекта, отправит её и откроет pull request. Вы сможете объединить её с базовой веткой на GitHub, когда будете готовы.",
+    "confirmAction": "Опубликовать",
+    "cancel": "Отмена",
+    "publishing": "Публикация...",
+    "success": "Опубликовано на GitHub",
+    "failed": "Не удалось опубликовать"
+  },
+  "notifications": {
+    "profileSwitch": {
+      "title": "Профиль Claude переключён",
+      "description": {
+        "rateLimit": "Автоматически переключено на {{profileName}} из-за лимита скорости",
+        "earlyFailure": "Автоматически переключено на {{profileName}} после раннего сбоя",
+        "unknown": "Автоматически переключено на {{profileName}}"
+      }
+    }
+  }
+}
