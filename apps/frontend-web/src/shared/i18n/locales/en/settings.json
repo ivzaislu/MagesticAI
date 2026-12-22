@@ -554,6 +554,15 @@
     "testFailed": "Connection failed",
     "modelsFound": "{{count}} models",
     "modelsHint": "{{count}} models discovered — click the field or start typing to pick one.",
-    "unprobed": "Not tested yet"
+    "unprobed": "Not tested yet",
+    "discover": "Find local AI",
+    "discovering": "Scanning…",
+    "discoverResults": "Discovered servers",
+    "discoverEmpty": "No local AI servers found",
+    "connectSelected": "Connect selected",
+    "connecting": "Connecting…",
+    "alreadyConnected": "Already connected",
+    "autoBadge": "Auto",
+    "connectFailed": "Failed to connect {{count}} endpoint(s)"
   }
 }

@@ -554,6 +554,15 @@
     "testFailed": "Échec de la connexion",
     "modelsFound": "{{count}} modèles",
     "modelsHint": "{{count}} modèles détectés — cliquez sur le champ ou commencez à taper pour en choisir un.",
-    "unprobed": "Pas encore testé"
+    "unprobed": "Pas encore testé",
+    "discover": "Détecter l'IA locale",
+    "discovering": "Recherche…",
+    "discoverResults": "Serveurs détectés",
+    "discoverEmpty": "Aucun serveur d'IA local trouvé",
+    "connectSelected": "Connecter la sélection",
+    "connecting": "Connexion…",
+    "alreadyConnected": "Déjà connecté",
+    "autoBadge": "Auto",
+    "connectFailed": "Échec de connexion de {{count}} point(s) d'accès"
   }
 }

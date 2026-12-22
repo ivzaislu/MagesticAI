@@ -11,6 +11,7 @@ import {
   Eye,
   EyeOff,
   Globe,
+  Radar,
 } from 'lucide-react';
 import { Button } from '../../ui/button';
 import { Input } from '../../ui/input';
@@ -27,6 +28,17 @@ interface LLMEndpoint {
   headers: Record<string, string> | null;
   created_at: string;
   updated_at: string;
+  auto_discovered?: boolean;
+  /** Parsed model cache for auto-discovered endpoints. */
+  models?: string[];
+}
+
+/** A server found by the local-AI discovery scan (POST /llm-endpoints/discover). */
+interface DiscoveredEndpoint {
+  name: string;
+  base_url: string;
+  models: string[];
+  already_connected: boolean;
 }
 
 interface TestResult {
@@ -69,6 +81,12 @@ export function OpenAIEndpointsSection({ isOpen }: OpenAIEndpointsSectionProps) 
 
   const [testingId, setTestingId] = useState<string | null>(null);
   const [testResults, setTestResults] = useState<Record<string, TestResult>>({});
+
+  // Local-AI discovery state
+  const [isDiscovering, setIsDiscovering] = useState(false);
+  const [discoverResults, setDiscoverResults] = useState<DiscoveredEndpoint[] | null>(null);
+  const [selectedDiscovered, setSelectedDiscovered] = useState<Set<number>>(new Set());
+  const [isConnectingDiscovered, setIsConnectingDiscovered] = useState(false);
 
   const loadEndpoints = useCallback(async () => {
     setIsLoading(true);
@@ -198,6 +216,74 @@ export function OpenAIEndpointsSection({ isOpen }: OpenAIEndpointsSectionProps) 
     setTestingId(null);
   };
 
+  const handleDiscover = async () => {
+    setIsDiscovering(true);
+    setError(null);
+    const result = await post<{ results: DiscoveredEndpoint[] }>(
+      '/llm-endpoints/discover',
+      {}
+    );
+    if (result.success && result.data) {
+      setDiscoverResults(result.data.results ?? []);
+      setSelectedDiscovered(new Set());
+    } else {
+      setError(result.error || 'Discovery failed');
+      setDiscoverResults(null);
+    }
+    setIsDiscovering(false);
+  };
+
+  const handleConnectDiscovered = async () => {
+    if (!discoverResults) return;
+    const targets = discoverResults.filter(
+      (d, i) => selectedDiscovered.has(i) && !d.already_connected
+    );
+    if (targets.length === 0) return;
+
+    setIsConnectingDiscovered(true);
+    setError(null);
+    let failed = 0;
+    for (const discovered of targets) {
+      const result = await post<LLMEndpoint>('/llm-endpoints', {
+        label: discovered.name,
+        base_url: discovered.base_url,
+        default_model: discovered.models[0] ?? discovered.name,
+        auto_discovered: true,
+        models: discovered.models,
+      });
+      if (!result.success) {
+        failed += 1;
+      }
+    }
+    setIsConnectingDiscovered(false);
+
+    if (failed > 0) {
+      setError(t('openaiEndpoints.connectFailed', '{{count}} endpoint(s) failed', { count: failed }));
+    }
+    // Mark connected ones and refresh the endpoint list.
+    setDiscoverResults((prev) =>
+      prev
+        ? prev.map((d) =>
+            targets.includes(d) ? { ...d, already_connected: true } : d
+          )
+        : prev
+    );
+    setSelectedDiscovered(new Set());
+    await loadEndpoints();
+  };
+
+  const toggleDiscovered = (index: number) => {
+    setSelectedDiscovered((prev) => {
+      const next = new Set(prev);
+      if (next.has(index)) {
+        next.delete(index);
+      } else {
+        next.add(index);
+      }
+      return next;
+    });
+  };
+
   return (
     <div className="space-y-4 pt-6 border-t border-border">
       <div className="flex items-center justify-between">
@@ -207,19 +293,36 @@ export function OpenAIEndpointsSection({ isOpen }: OpenAIEndpointsSectionProps) 
             {t('openaiEndpoints.title', 'OpenAI-Compatible Endpoints')}
           </h4>
         </div>
-        {!isAdding && !editingId && (
+        <div className="flex items-center gap-2">
           <Button
             variant="outline"
             size="sm"
-            onClick={() => {
-              setIsAdding(true);
-              setForm(EMPTY_FORM);
-            }}
+            onClick={handleDiscover}
+            disabled={isDiscovering}
           >
-            <Plus className="h-3 w-3 mr-1" />
-            {t('openaiEndpoints.add', 'Add endpoint')}
+            {isDiscovering ? (
+              <Loader2 className="h-3 w-3 mr-1 animate-spin" />
+            ) : (
+              <Radar className="h-3 w-3 mr-1" />
+            )}
+            {isDiscovering
+              ? t('openaiEndpoints.discovering', 'Scanning…')
+              : t('openaiEndpoints.discover', 'Find local AI')}
           </Button>
-        )}
+          {!isAdding && !editingId && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setIsAdding(true);
+                setForm(EMPTY_FORM);
+              }}
+            >
+              <Plus className="h-3 w-3 mr-1" />
+              {t('openaiEndpoints.add', 'Add endpoint')}
+            </Button>
+          )}
+        </div>
       </div>
       <p className="text-sm text-muted-foreground">
         {t(
@@ -227,6 +330,96 @@ export function OpenAIEndpointsSection({ isOpen }: OpenAIEndpointsSectionProps) 
           'Connect to LM Studio, vLLM, OpenRouter, Together, Groq, or any service implementing the OpenAI /v1/chat/completions protocol.'
         )}
       </p>
+
+      {/* Discovery results panel */}
+      {discoverResults && (
+        <div className="border border-border rounded-md p-3 space-y-2 bg-muted/20">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              {t('openaiEndpoints.discoverResults', 'Discovered servers')}
+            </span>
+            <div className="flex items-center gap-2">
+              <Button
+                size="sm"
+                onClick={handleConnectDiscovered}
+                disabled={
+                  isConnectingDiscovered ||
+                  ![...selectedDiscovered].some(
+                    (i) => discoverResults[i] && !discoverResults[i].already_connected
+                  )
+                }
+              >
+                {isConnectingDiscovered ? (
+                  <Loader2 className="h-3 w-3 mr-1 animate-spin" />
+                ) : (
+                  <Check className="h-3 w-3 mr-1" />
+                )}
+                {t('openaiEndpoints.connectSelected', 'Connect selected')}
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setDiscoverResults(null)}
+                title={t('openaiEndpoints.cancel', 'Cancel')}
+              >
+                <X className="h-3 w-3" />
+              </Button>
+            </div>
+          </div>
+          {discoverResults.length === 0 ? (
+            <p className="text-sm text-muted-foreground py-2 italic">
+              {t('openaiEndpoints.discoverEmpty', 'No local AI servers found')}
+            </p>
+          ) : (
+            <div className="space-y-1.5">
+              {discoverResults.map((discovered, index) => (
+                <label
+                  key={discovered.base_url}
+                  className={cn(
+                    'flex items-start gap-2.5 p-2 rounded border',
+                    discovered.already_connected
+                      ? 'border-border/50 opacity-60 cursor-default'
+                      : 'border-border cursor-pointer hover:bg-accent/50'
+                  )}
+                >
+                  {!discovered.already_connected && (
+                    <input
+                      type="checkbox"
+                      className="mt-0.5 h-3.5 w-3.5 accent-primary"
+                      checked={selectedDiscovered.has(index)}
+                      onChange={() => toggleDiscovered(index)}
+                    />
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm font-medium text-foreground">
+                        {discovered.name}
+                      </span>
+                      <span className="text-xs text-muted-foreground truncate">
+                        {discovered.base_url}
+                      </span>
+                      {discovered.already_connected && (
+                        <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-success/15 text-success shrink-0">
+                          {t('openaiEndpoints.alreadyConnected', 'Already connected')}
+                        </span>
+                      )}
+                    </div>
+                    {discovered.models.length > 0 && (
+                      <div className="text-xs text-muted-foreground font-mono truncate mt-0.5">
+                        {t('openaiEndpoints.modelsFound', '{{count}} models', {
+                          count: discovered.models.length,
+                        })}
+                        : {discovered.models.slice(0, 5).join(', ')}
+                        {discovered.models.length > 5 && '…'}
+                      </div>
+                    )}
+                  </div>
+                </label>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       {error && (
         <div className="text-sm text-destructive bg-destructive/10 p-2 rounded">
@@ -410,11 +603,24 @@ export function OpenAIEndpointsSection({ isOpen }: OpenAIEndpointsSectionProps) 
                     <Globe className="h-3.5 w-3.5" />
                   </div>
                   <div className="min-w-0 flex-1">
-                    <div className="font-medium text-sm text-foreground">
+                    <div className="font-medium text-sm text-foreground flex items-center gap-2">
                       {endpoint.label}
+                      {endpoint.auto_discovered && (
+                        <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-primary/15 text-primary shrink-0">
+                          {t('openaiEndpoints.autoBadge', 'Auto')}
+                        </span>
+                      )}
                     </div>
                     <div className="text-xs text-muted-foreground truncate">
                       {endpoint.base_url} · {endpoint.default_model}
+                      {(endpoint.models?.length ?? 0) > 0 && (
+                        <>
+                          {' · '}
+                          {t('openaiEndpoints.modelsFound', '{{count}} models', {
+                            count: endpoint.models?.length ?? 0,
+                          })}
+                        </>
+                      )}
                     </div>
                     {endpoint.api_key_preview && (
                       <div className="text-xs text-muted-foreground font-mono">
