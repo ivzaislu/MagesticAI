@@ -10,7 +10,6 @@ import os
 import re
 import shlex
 
-
 # A heredoc introducer plus its body, up to the closing delimiter line:
 #   << 'EOF' ... body ... EOF      (also <<<, <<-, quoted delimiters)
 # The body is data (fed to cat and friends), not commands.  But shlex

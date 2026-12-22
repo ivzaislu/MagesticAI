@@ -16,8 +16,8 @@ from pathlib import Path
 # Add openmagic-ai to path
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from providers.factory import create_llm_client
 from phase_config import get_thinking_budget, resolve_model_id
+from providers.factory import create_llm_client
 from ui import print_status
 
 # Ideation types

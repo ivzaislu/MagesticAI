@@ -216,8 +216,7 @@ from security import bash_security_hook
 # lazily inside create_client(), which raises a clear install hint when the
 # package is missing.
 if TYPE_CHECKING:  # pragma: no cover
-    from claude_agent_sdk import ClaudeAgentOptions, ClaudeSDKClient
-    from claude_agent_sdk.types import HookMatcher
+    from claude_agent_sdk import ClaudeSDKClient
 
 
 def _validate_custom_mcp_server(server: dict) -> bool:

@@ -462,8 +462,11 @@ def _create_model_agentic_fallback(model: str | None, project_dir: Path):
     # Lazy imports: phase_config pulls in heavier config machinery and
     # reviewer.py is imported early in the agent boot sequence.
     try:
-        from phase_config import get_provider_extra_kwargs, infer_provider_from_model
-        from phase_config import strip_provider_prefix
+        from phase_config import (
+            get_provider_extra_kwargs,
+            infer_provider_from_model,
+            strip_provider_prefix,
+        )
         from providers.factory import get_provider
     except Exception as exc:  # pragma: no cover - defensive
         debug_error("qa_reviewer", f"Model-agentic fallback unavailable: {exc}")

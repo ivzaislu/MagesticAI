@@ -88,9 +88,17 @@ def test_should_retry_reads_primary_auto_switch_file(tmp_path: Path, monkeypatch
     assert service._should_retry_with_failover() is True  # noqa: SLF001
 
 
-def test_should_retry_uses_legacy_auto_switch_path(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Legacy path ~/.openmagic-ai/data/auto-switch.json is still honored when primary is missing."""
-    # Point PROJECTS_DATA_DIR to a non-existent folder so only the legacy path is considered
+def test_should_retry_ignores_legacy_auto_switch_path(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Legacy auto-switch file must NOT enable failover when the primary path is missing.
+
+    The legacy fallback (~/.<brand>/data/auto-switch.json) existed in the original
+    fork but was deliberately removed in commit 6294aa3 ("migrate data dir"), so
+    failover settings live ONLY at PROJECTS_DATA_DIR/auto-switch.json. This matches
+    the settings API (server/routes/settings.py::get_auto_switch_file), which reads
+    and writes only the primary path; honoring a legacy file the UI never writes
+    would desync runtime behavior from the saved settings.
+    """
+    # Point PROJECTS_DATA_DIR to a non-existent folder so only a legacy file exists
     service = AgentService()
     service.settings.PROJECTS_DATA_DIR = str(tmp_path / "primary-missing")
 
@@ -101,7 +109,7 @@ def test_should_retry_uses_legacy_auto_switch_path(tmp_path: Path, monkeypatch: 
     legacy_dir.mkdir(parents=True, exist_ok=True)
     (legacy_dir / "auto-switch.json").write_text(json.dumps({"enabled": True, "autoSwitchOnRateLimit": True}))
 
-    assert service._should_retry_with_failover() is True  # noqa: SLF001
+    assert service._should_retry_with_failover() is False  # noqa: SLF001
 
 
 def test_rate_limit_updates_active_profile(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -136,8 +144,11 @@ def test_rate_limit_updates_active_profile(tmp_path: Path, monkeypatch: pytest.M
     assert updated_data["activeProfileId"] == "backup"
     assert os.environ.get("CLAUDE_CODE_OAUTH_TOKEN") == "sk-ant-oat01-backup"
 
-    # Verify file permissions (should be 0o600)
-    assert profiles_file.stat().st_mode & 0o777 == 0o600
+    # Verify file permissions (should be 0o600).
+    # POSIX permission bits only: on Windows Path.chmod() merely toggles the
+    # read-only flag and st_mode always reports 0o666, so skip the check there.
+    if sys.platform != "win32":
+        assert profiles_file.stat().st_mode & 0o777 == 0o600
 
 
 def test_early_failure_does_not_update_active_profile(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

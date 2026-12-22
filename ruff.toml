@@ -25,6 +25,7 @@ ignore = [
     "B007",   # loop control variable not used
     "F821",   # undefined name (forward refs in type hints used as strings)
     "UP035",  # deprecated typing imports (legacy modules use typing.List/Dict)
+    "UP042",  # (str, Enum) mixins: 36 legacy enums; StrEnum conversion changes str() repr
 ]
 
 [lint.per-file-ignores]

@@ -96,11 +96,33 @@ def _ollama_reachable(base_url: str = "http://localhost:11434") -> bool:
 class TestToolDefinitions:
     """Tests for tools.definitions.get_tool_definitions()."""
 
-    def test_all_six_tools_returned(self):
+    def test_all_default_tools_returned(self):
+        """The registry must cover every tool the providers request by default.
+
+        The tool set has grown over time (e.g. WebFetch,
+        update_subtask_status, get_build_progress, record_gotcha,
+        record_discovery added in commit 6e0d154), so assert against the
+        provider ``_DEFAULT_TOOL_NAMES`` lists instead of hardcoded counts.
+        """
+        from providers.ollama_agentic import _DEFAULT_TOOL_NAMES as OLLAMA_DEFAULTS
+        from providers.openai_compatible_agentic import (
+            _DEFAULT_TOOL_NAMES as OPENAI_DEFAULTS,
+        )
+
         defs = get_tool_definitions()
-        assert len(defs) == 6
         names = {d["function"]["name"] for d in defs}
-        assert names == {"Read", "Write", "Edit", "Bash", "Glob", "Grep"}
+
+        # No filter -> full registry, and every tool name is unique.
+        assert len(defs) == len(names)
+
+        for provider, defaults in (
+            ("ollama", OLLAMA_DEFAULTS),
+            ("openai-compatible", OPENAI_DEFAULTS),
+        ):
+            missing = set(defaults) - names
+            assert not missing, (
+                f"{provider} default tools missing from registry: {sorted(missing)}"
+            )
 
     def test_schema_format_correct(self):
         defs = get_tool_definitions()
@@ -114,6 +136,12 @@ class TestToolDefinitions:
             assert params["type"] == "object"
             assert "properties" in params
             assert "required" in params
+            # Structural validity of the JSON Schema shape.
+            assert isinstance(params["properties"], dict)
+            assert isinstance(params["required"], list)
+            for prop in params["properties"].values():
+                assert isinstance(prop, dict)
+                assert "type" in prop
 
     def test_filtering_works(self):
         subset = get_tool_definitions(["Read", "Write"])
