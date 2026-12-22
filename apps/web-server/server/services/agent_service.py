@@ -19,6 +19,7 @@ from pathlib import Path
 
 from ..config import get_settings
 from ..websockets.events import emit_task_status, emit_task_update, emit_task_logs_stream, emit_subtask_update
+from .tty_compat import agent_tty_stdin
 
 # OpenAI-first defaults for this fork (Claude Agent SDK is optional).
 # DEFAULT_MODEL_ID: model used when a task specifies none.
@@ -789,21 +790,16 @@ class AgentService:
             self._task_profiles[task_id]["attempt"] = 2
             self._task_profiles[task_id]["fallbackFrom"] = failed_model
 
-        # Relaunch subprocess
-        import pty
-        master_fd, slave_fd = pty.openpty()
-
-        proc = await asyncio.create_subprocess_exec(
-            *new_cmd,
-            stdin=slave_fd,
-            stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.PIPE,
-            cwd=str(project_path),
-            env=env,
-        )
-
-        os.close(slave_fd)
-        os.close(master_fd)
+        # Relaunch subprocess (TTY stdin on POSIX, DEVNULL on Windows — see tty_compat)
+        with agent_tty_stdin() as stdin_arg:
+            proc = await asyncio.create_subprocess_exec(
+                *new_cmd,
+                stdin=stdin_arg,
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.PIPE,
+                cwd=str(project_path),
+                env=env,
+            )
 
         return proc
 
@@ -872,20 +868,16 @@ class AgentService:
                 "previousProfileId": failed_profile_id
             }
 
-        # Relaunch subprocess with new token
-        import pty
-        master_fd, slave_fd = pty.openpty()
-
-        proc = await asyncio.create_subprocess_exec(
-            *cmd,
-            stdin=slave_fd,
-            stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.PIPE,
-            cwd=str(project_path),
-            env=env,
-        )
-
-        os.close(slave_fd)
+        # Relaunch subprocess with new token (TTY stdin on POSIX, DEVNULL on Windows — see tty_compat)
+        with agent_tty_stdin() as stdin_arg:
+            proc = await asyncio.create_subprocess_exec(
+                *cmd,
+                stdin=stdin_arg,
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.PIPE,
+                cwd=str(project_path),
+                env=env,
+            )
 
         return proc
 
@@ -2331,22 +2323,17 @@ class AgentService:
             self._task_profiles[task_id] = {"attempt": 1, "model": spec_phase_model or _DEFAULT_MODEL_ID}
 
         # Start subprocess with a pseudo-TTY to prevent "Stream closed" errors
-        # Claude Code CLI expects a TTY for permission handling
-        import pty
-
-        master_fd, slave_fd = pty.openpty()
-
-        proc = await asyncio.create_subprocess_exec(
-            *cmd,
-            stdin=slave_fd,
-            stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.PIPE,
-            cwd=str(project_path),
-            env=env,
-        )
-
-        # Close slave fd in parent process
-        os.close(slave_fd)
+        # (Claude Code CLI expects a TTY for permission handling; on Windows
+        # stdin is DEVNULL since the runners don't read it — see tty_compat)
+        with agent_tty_stdin() as stdin_arg:
+            proc = await asyncio.create_subprocess_exec(
+                *cmd,
+                stdin=stdin_arg,
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.PIPE,
+                cwd=str(project_path),
+                env=env,
+            )
 
         self.running_tasks[task_id] = proc
 
@@ -2554,22 +2541,17 @@ class AgentService:
         logger.info(f"[AgentService] Command: {' '.join(cmd)}")
 
         # Start subprocess with a pseudo-TTY to prevent "Stream closed" errors
-        # Claude Code CLI expects a TTY for permission handling
-        import pty
-
-        master_fd, slave_fd = pty.openpty()
-
-        proc = await asyncio.create_subprocess_exec(
-            *cmd,
-            stdin=slave_fd,
-            stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.PIPE,
-            cwd=str(project_path),
-            env=env,
-        )
-
-        # Close slave fd in parent process
-        os.close(slave_fd)
+        # (Claude Code CLI expects a TTY for permission handling; on Windows
+        # stdin is DEVNULL since the runners don't read it — see tty_compat)
+        with agent_tty_stdin() as stdin_arg:
+            proc = await asyncio.create_subprocess_exec(
+                *cmd,
+                stdin=stdin_arg,
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.PIPE,
+                cwd=str(project_path),
+                env=env,
+            )
 
         self.running_tasks[task_id] = proc
 
