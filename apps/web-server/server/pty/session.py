@@ -3,11 +3,16 @@ PTY Session - Wraps a pseudo-terminal for WebSocket communication.
 
 Each session represents one terminal instance that can be connected
 to via WebSocket for bidirectional I/O.
+
+The underlying pseudo-terminal is platform specific: ptyprocess on
+Linux/macOS, pywinpty (ConPTY) on Windows. See backends.py for the
+backend implementations and shells.py for default shell detection.
 """
 
 import asyncio
 import os
 import signal
+import sys
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -15,12 +20,8 @@ from pathlib import Path
 from typing import Optional
 from uuid import uuid4
 
-# Import ptyprocess for PTY handling (cross-platform)
-try:
-    from ptyprocess import PtyProcess, PtyProcessUnicode
-except ImportError:
-    PtyProcess = None
-    PtyProcessUnicode = None
+from .backends import PtyBackend, create_backend
+from .shells import get_default_shell
 
 
 @dataclass
@@ -29,24 +30,20 @@ class PTYSession:
 
     id: str = field(default_factory=lambda: str(uuid4()))
     cwd: str = field(default_factory=lambda: str(Path.home()))
-    shell: str = field(default_factory=lambda: os.environ.get("SHELL", "/bin/bash"))
+    shell: str = field(default_factory=get_default_shell)
     cols: int = 80
     rows: int = 24
     env: dict[str, str] | None = None
     created_at: datetime = field(default_factory=datetime.now)
 
     # Internal state
-    _pty: Optional["PtyProcessUnicode"] = field(default=None, repr=False)
+    _backend: Optional[PtyBackend] = field(default=None, repr=False)
     _output_buffer: str = field(default="", repr=False)
     _closed: bool = field(default=False, repr=False)
 
-    def __post_init__(self):
-        if PtyProcess is None:
-            raise RuntimeError("ptyprocess package is required. Install with: pip install ptyprocess")
-
     def start(self) -> None:
         """Start the PTY process."""
-        if self._pty is not None:
+        if self._backend is not None:
             raise RuntimeError("PTY already started")
 
         # Prepare environment
@@ -58,20 +55,28 @@ class PTYSession:
         if self.env:
             env.update(self.env)
 
-        # Start the PTY process
-        self._pty = PtyProcessUnicode.spawn(
-            [self.shell, "-l"],  # Login shell
-            dimensions=(self.rows, self.cols),
+        # "-l" (login shell) is a POSIX concept; PowerShell and cmd are
+        # interactive on Windows without any flag.
+        argv = [self.shell]
+        if sys.platform != "win32":
+            argv.append("-l")
+
+        backend = create_backend()
+        backend.spawn(
+            argv,
             cwd=self.cwd,
             env=env,
+            cols=self.cols,
+            rows=self.rows,
         )
+        self._backend = backend
         self._closed = False
 
     def write(self, data: str) -> None:
         """Write data to the PTY (user input)."""
-        if self._pty is None or self._closed:
+        if self._backend is None or self._closed:
             raise RuntimeError("PTY not running")
-        self._pty.write(data)
+        self._backend.write(data)
 
     def read(self, size: int = 4096) -> str:
         """Read data from the PTY (terminal output).
@@ -79,15 +84,11 @@ class PTYSession:
         This is a blocking call - use read_async for async contexts.
         Returns empty string if no data available.
         """
-        if self._pty is None or self._closed:
+        if self._backend is None or self._closed:
             return ""
 
         try:
-            # Non-blocking read
-            import select
-            if select.select([self._pty.fd], [], [], 0)[0]:
-                return self._pty.read(size)
-            return ""
+            return self._backend.read(size)
         except EOFError:
             self._closed = True
             return ""
@@ -96,12 +97,12 @@ class PTYSession:
 
     async def read_async(self, size: int = 4096) -> str:
         """Async version of read - runs blocking read in executor."""
-        if self._pty is None or self._closed:
+        if self._backend is None or self._closed:
             return ""
 
         loop = asyncio.get_event_loop()
         try:
-            return await loop.run_in_executor(None, self._pty.read, size)
+            return await loop.run_in_executor(None, self._backend.read, size)
         except EOFError:
             self._closed = True
             return ""
@@ -110,41 +111,59 @@ class PTYSession:
 
     def resize(self, cols: int, rows: int) -> None:
         """Resize the terminal."""
-        if self._pty is None or self._closed:
+        if self._backend is None or self._closed:
             return
 
         self.cols = cols
         self.rows = rows
-        self._pty.setwinsize(rows, cols)
+        self._backend.resize(cols, rows)
 
     def is_alive(self) -> bool:
         """Check if the PTY process is still running."""
-        if self._pty is None:
+        if self._backend is None:
             return False
-        return self._pty.isalive()
+        try:
+            return self._backend.is_alive()
+        except Exception:
+            return False
+
+    def get_exit_code(self) -> Optional[int]:
+        """Exit status of the shell process, or None if unknown/running.
+
+        Public accessor for the backend's exit status (ptyprocess
+        ``exitstatus`` / pywinpty ``get_exitstatus()``).
+        """
+        if self._backend is None:
+            return None
+        try:
+            return self._backend.exitstatus
+        except Exception:
+            return None
 
     def close(self) -> None:
         """Close the PTY session."""
-        if self._pty is None:
+        if self._backend is None:
             return
 
         self._closed = True
-
         try:
-            if self._pty.isalive():
-                self._pty.terminate(force=True)
+            self._backend.teardown()
         except Exception:
             pass
 
-        self._pty = None
+        self._backend = None
 
     def send_signal(self, sig: int) -> None:
-        """Send a signal to the PTY process."""
-        if self._pty is None or self._closed:
+        """Send a signal to the PTY process.
+
+        On Windows ConPTY has no POSIX signals: SIGINT is delivered as a
+        Ctrl+C keystroke, other signals are ignored (see WinPtyBackend).
+        """
+        if self._backend is None or self._closed:
             return
 
         try:
-            self._pty.kill(sig)
+            self._backend.send_signal(sig)
         except Exception:
             pass
 

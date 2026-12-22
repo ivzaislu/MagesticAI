@@ -43,6 +43,8 @@ Claude models, the matching provider client otherwise); use
 | Инструменты агента (definitions/executor) | `apps/backend/tools/definitions.py`, `apps/backend/tools/executor.py`; security-парсер команд `apps/backend/security/parser.py` |
 | REST/WebSocket бэкенд веб-UI | `apps/web-server/server/routes/`, сервисы `apps/web-server/server/services/` |
 | Синк файлов worktree → spec | `apps/web-server/server/services/agent_service.py` (`_sync_worktree_files`) |
+| In-app терминал (PTY) | `apps/web-server/server/pty/`: `backends.py` (PosixPtyBackend/ptyprocess, WinPtyBackend/pywinpty ConPTY), `shells.py` (platform default shell), `session.py` (PTYSession), WS-роут `server/websockets/terminal.py` |
+| TTY stdin при запуске агентов | `apps/web-server/server/services/tty_compat.py` (`agent_tty_stdin`: POSIX pty / Windows DEVNULL) |
 | Git worktree изоляция | `apps/backend/cli/worktree.py` |
 | Память Graphiti | `apps/backend/integrations/graphiti/` |
 | BMad (сложность, трэки, персоны) | `apps/backend/integrations/bmad/` |

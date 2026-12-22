@@ -141,14 +141,8 @@ async def terminal_websocket(websocket: WebSocket, terminal_id: str):
         # Check if terminal exited
         if not session.is_alive():
             try:
-                # Try to get actual exit code from the PTY process
-                exit_code = 0
-                if session._pty is not None:
-                    try:
-                        # ptyprocess provides exitstatus after process exits
-                        exit_code = session._pty.exitstatus or 0
-                    except Exception:
-                        pass
+                # Exit status from the platform backend (ptyprocess / pywinpty)
+                exit_code = session.get_exit_code() or 0
                 await websocket.send_json({
                     "type": "exit",
                     "code": exit_code,

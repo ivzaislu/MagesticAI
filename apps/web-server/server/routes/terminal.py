@@ -50,7 +50,10 @@ class CreateTerminalRequest(BaseModel):
     )
     shell: str | None = Field(
         None,
-        description="Shell to use (defaults to /bin/bash)",
+        description=(
+            "Shell to use (defaults to the platform default shell: "
+            "pwsh/powershell/cmd on Windows, $SHELL on POSIX)"
+        ),
     )
     cols: int = Field(80, description="Terminal width in columns")
     rows: int = Field(24, description="Terminal height in rows")
