@@ -79,8 +79,8 @@ class LogStorage:
             try:
                 with os.fdopen(fd, "w", encoding="utf-8") as f:
                     json.dump(self._data, f, indent=2, ensure_ascii=False)
-                # Atomic rename (on POSIX systems, rename is atomic)
-                os.replace(tmp_path, self.log_file)
+                # Atomic rename with transient-error retries (see below)
+                self._replace_with_retry(tmp_path, self.log_file)
             except Exception:
                 # Clean up temp file on failure
                 if os.path.exists(tmp_path):
@@ -88,6 +88,30 @@ class LogStorage:
                 raise
         except OSError as e:
             print(f"Warning: Failed to save task logs: {e}", file=sys.stderr)
+
+    @staticmethod
+    def _replace_with_retry(src, dst, attempts: int = 5) -> None:
+        """os.replace() with retry on transient access errors.
+
+        On Windows, antivirus/indexer software can briefly hold a handle
+        on a freshly written destination file, making the rename fail with
+        WinError 5 (Access denied) even though no OpenMagic process holds
+        it (observed live during E2E on 22.12.2026). A short retry loop
+        rides out these transient locks. Harmless on POSIX (no retries).
+        """
+        import time
+
+        last_err: OSError | None = None
+        for i in range(attempts):
+            try:
+                os.replace(src, dst)
+                return
+            except PermissionError as e:
+                last_err = e
+                if i < attempts - 1:
+                    time.sleep(0.1 * (2**i))
+        assert last_err is not None
+        raise last_err
 
     def _timestamp(self) -> str:
         """Get current timestamp in ISO format."""

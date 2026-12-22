@@ -17,7 +17,8 @@ import {
   GitBranch,
   Wrench,
   Lightbulb,
-  LogOut
+  LogOut,
+  Settings
 } from 'lucide-react';
 import { Button } from './ui/button';
 import { ScrollArea } from './ui/scroll-area';
@@ -363,6 +364,17 @@ export function Sidebar({
               {t('messages.initializeToCreateTasks')}
             </Button>
           )}
+
+          {/* Settings — permanent entry point (the top ProjectTabBar can be
+              hidden when no project tabs are open, and it also hosts the
+              LLM endpoint management) */}
+          <button
+            onClick={onSettingsClick}
+            className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-xs text-muted-foreground hover:bg-accent hover:text-foreground transition-colors"
+          >
+            <Settings className="h-3.5 w-3.5" />
+            {t('actions.settings')}
+          </button>
 
           {/* Logout */}
           <Tooltip>

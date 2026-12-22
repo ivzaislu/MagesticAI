@@ -1739,6 +1739,11 @@ async def get_worktree_merge_preview(task_id: str):
 
     projects_data = json.loads(projects_file.read_text())
 
+    # task_id may be "project_id:spec_id" (full format used by the UI) or a
+    # bare "spec_id". The project scan below matches the spec directory,
+    # which is named after the spec_id part.
+    spec_id = task_id.split(":", 1)[1] if ":" in task_id else task_id
+
     # Find the task across all projects
     task_info = None
     project_path = None
@@ -1755,7 +1760,7 @@ async def get_worktree_merge_preview(task_id: str):
         else:
             project_path = Path(project.get("path", ""))
 
-        spec_dir = project_path / ".openmagic-ai" / "specs" / task_id
+        spec_dir = project_path / ".openmagic-ai" / "specs" / spec_id
 
         if spec_dir.exists():
             # Found the task
@@ -1767,7 +1772,7 @@ async def get_worktree_merge_preview(task_id: str):
         return {"success": False, "error": f"Task {task_id} not found"}
 
     # Find the worktree
-    worktree_path = project_path / ".openmagic-ai" / "worktrees" / "tasks" / task_id
+    worktree_path = project_path / ".openmagic-ai" / "worktrees" / "tasks" / spec_id
 
     if not worktree_path.exists():
         return {"success": False, "error": "No worktree found for this task"}
@@ -2366,6 +2371,10 @@ async def resolve_uncommitted_conflicts(task_id: str):
     project_path = None
     worktree_path = None
 
+    # task_id may be "project_id:spec_id" (full format used by the UI) or a
+    # bare "spec_id"; the spec directory is named after the spec_id part.
+    spec_id = task_id.split(":", 1)[1] if ":" in task_id else task_id
+
     if isinstance(projects_data, dict):
         projects = list(projects_data.values())
     else:
@@ -2377,10 +2386,10 @@ async def resolve_uncommitted_conflicts(task_id: str):
         else:
             project_path = Path(project.get("path", ""))
 
-        spec_dir = project_path / ".openmagic-ai" / "specs" / task_id
+        spec_dir = project_path / ".openmagic-ai" / "specs" / spec_id
 
         if spec_dir.exists():
-            worktree_path = project_path / ".openmagic-ai" / "worktrees" / "tasks" / task_id
+            worktree_path = project_path / ".openmagic-ai" / "worktrees" / "tasks" / spec_id
             break
     else:
         return {"success": False, "error": f"Task {task_id} not found"}
@@ -2629,6 +2638,10 @@ async def resolve_git_merge_conflicts(task_id: str):
     project_path = None
     worktree_path = None
 
+    # task_id may be "project_id:spec_id" (full format used by the UI) or a
+    # bare "spec_id"; the spec directory is named after the spec_id part.
+    spec_id = task_id.split(":", 1)[1] if ":" in task_id else task_id
+
     if isinstance(projects_data, dict):
         projects = list(projects_data.values())
     else:
@@ -2640,10 +2653,10 @@ async def resolve_git_merge_conflicts(task_id: str):
         else:
             project_path = Path(project.get("path", ""))
 
-        spec_dir = project_path / ".openmagic-ai" / "specs" / task_id
+        spec_dir = project_path / ".openmagic-ai" / "specs" / spec_id
 
         if spec_dir.exists():
-            worktree_path = project_path / ".openmagic-ai" / "worktrees" / "tasks" / task_id
+            worktree_path = project_path / ".openmagic-ai" / "worktrees" / "tasks" / spec_id
             break
     else:
         return {"success": False, "error": f"Task {task_id} not found"}

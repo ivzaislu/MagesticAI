@@ -319,6 +319,27 @@ def get_phase_model(
     return resolve_model_id(DEFAULT_PHASE_MODELS[phase])
 
 
+def resolve_spec_phase_model(cli_model: str | None, spec_dir: str | Path | None) -> str:
+    """Resolve the model for the spec-creation phase.
+
+    Uses the same priority as :func:`get_phase_model` (CLI arg >
+    task_metadata.json spec-phase config > OpenAI-first default) but is
+    tolerant of a spec directory that does not exist yet: when ``spec_dir``
+    is None (interactive CLI, before the spec is created) only the CLI arg
+    and the default apply.
+
+    Regression context: spec_runner used to hardcode ``--model sonnet`` as
+    its default, which forced the Claude SDK path on OpenAI-first installs
+    (ModuleNotFoundError: claude_agent_sdk) even when the task specified an
+    ``openai:*`` model in task_metadata.json (Windows E2E, 22.12.2026).
+    """
+    if spec_dir:
+        return get_phase_model(Path(spec_dir), "spec", cli_model=cli_model)
+    if cli_model:
+        return resolve_model_id(cli_model)
+    return resolve_model_id(DEFAULT_PHASE_MODEL)
+
+
 def get_phase_model_betas(
     spec_dir: Path,
     phase: Phase,
