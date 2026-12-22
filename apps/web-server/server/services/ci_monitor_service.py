@@ -46,9 +46,14 @@ FINISHED_PLAN_STATUSES = {"review", "completed", "human_review"}
 STATE_FILENAME = "ci_monitor_state.json"
 FEEDBACK_FILENAME = "ci_feedback.md"
 
-# Failure-log tail kept for the agent prompt / ci_feedback.md
-LOG_TAIL_LINES = 120
-LOG_TAIL_CHARS = 12_000
+# Failure-log tail kept for the agent prompt / ci_feedback.md.
+# Kept small on purpose: the feedback file lands in the agent's context on
+# every fix round, and small local models hit HTTP 400 (context overflow)
+# when it grows too large.
+LOG_TAIL_LINES = 80
+LOG_TAIL_CHARS = 5_000
+# At most this many distinct failing checks get their log embedded.
+LOG_MAX_CHUNKS = 2
 
 
 # ---------------------------------------------------------------------------
@@ -197,6 +202,18 @@ def append_ci_subtask(plan: dict, round_num: int, failed_names: list[str]) -> di
     phase = phases[-1]
     subtasks = phase.setdefault("subtasks", [])
     sub_id = f"ci-fix-{round_num}"
+
+    # Supersede previously failed ci-fix subtasks (including one with the same
+    # id as this round) before the idempotency check: a fresh round replaces
+    # them so progress accounting reflects the current attempt only.
+    subtasks[:] = [
+        s
+        for s in subtasks
+        if not (
+            str(s.get("id", "")).startswith("ci-fix-") and s.get("status") == "failed"
+        )
+    ]
+
     if any(s.get("id") == sub_id for s in subtasks):
         return plan
 
@@ -206,14 +223,17 @@ def append_ci_subtask(plan: dict, round_num: int, failed_names: list[str]) -> di
             "id": sub_id,
             "title": f"Fix CI failure (round {round_num}): {names}",
             "description": (
-                f"GitHub Actions CI is RED on the PR head commit. Read "
-                f"`{FEEDBACK_FILENAME}` in the spec directory for the failing "
-                f"checks and the tail of the failure logs. Fix the code in the "
-                f"worktree so these checks pass, run the relevant tests locally "
-                f"when possible, and commit your changes in the worktree. Do NOT "
-                f"push - the orchestrator pushes the branch automatically after "
-                f"this session. Do not modify or revert unrelated completed "
-                f"subtasks."
+                f"GitHub Actions CI is RED on the PR head commit. The failing "
+                f"checks AND the failure logs are already in `{FEEDBACK_FILENAME}` "
+                f"in the spec directory - read that file FIRST. Do NOT download "
+                f"CI logs with curl/gh: everything you need is in it. Find the "
+                f"failing assertion, locate the code it points at, and make the "
+                f"minimal change so the assertion holds. If the project toolchain "
+                f"(JDK/Gradle/etc.) is unavailable locally, do NOT try to run the "
+                f"test suite - verify by static analysis instead. Commit in the "
+                f"worktree. Do NOT push - the orchestrator pushes the branch "
+                f"automatically after this session. Do not modify or revert "
+                f"unrelated completed subtasks."
             ),
             "files": [],
             "acceptance": "The previously failing CI checks pass on the new commit.",
@@ -512,10 +532,19 @@ class CIMonitorService:
         return []
 
     async def _fetch_failed_logs(self, target: WatchTarget, failed: list[dict]) -> str:
-        """Best-effort tail of ``gh run view --log-failed`` for failed checks."""
+        """Best-effort tail of ``gh run view --log-failed`` for failed checks.
+
+        Deduplicates by check *name* as well as run id: some repos trigger the
+        same workflow twice per push, and embedding both copies doubles the
+        feedback file for no extra information.
+        """
         chunks: list[str] = []
         seen_run_ids: set[str] = set()
+        seen_names: set[str] = set()
         for check in failed:
+            name = str(check.get("name") or "").strip().lower()
+            if name and name in seen_names:
+                continue
             link = str(check.get("link") or "")
             match = re.search(r"/actions/runs/(\d+)", link)
             if not match:
@@ -524,6 +553,8 @@ class CIMonitorService:
             if run_id in seen_run_ids:
                 continue
             seen_run_ids.add(run_id)
+            if name:
+                seen_names.add(name)
 
             def _run(rid: str = run_id) -> subprocess.CompletedProcess:
                 return subprocess.run(
@@ -546,7 +577,7 @@ class CIMonitorService:
             if len(tail) > LOG_TAIL_CHARS:
                 tail = tail[-LOG_TAIL_CHARS:]
             chunks.append(f"### Failure log: {check.get('name', 'unknown')} (run {run_id})\n{tail}")
-            if len(chunks) >= 3:
+            if len(chunks) >= LOG_MAX_CHUNKS:
                 break
         return "\n\n".join(chunks)
 
@@ -754,9 +785,13 @@ class CIMonitorService:
             "",
             "## What to do",
             "",
-            "1. Fix the code in the worktree so the failing checks above pass.",
-            "2. Run the relevant tests locally when the environment allows.",
-            "3. Commit in the worktree. Do NOT push - the orchestrator pushes",
+            "1. The failure logs are embedded below - do NOT fetch CI logs over",
+            "   the network (curl/gh); everything you need is in this file.",
+            "2. Find the failing assertion in the log tail, locate the code it",
+            "   points at, and make the minimal change so the assertion holds.",
+            "3. If the project toolchain is unavailable locally, verify by",
+            "   static analysis instead of running the test suite.",
+            "4. Commit in the worktree. Do NOT push - the orchestrator pushes",
             "   the branch automatically after this session.",
             "",
             "## Failure logs (tail)",

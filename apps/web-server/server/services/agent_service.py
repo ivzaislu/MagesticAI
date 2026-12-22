@@ -1760,12 +1760,13 @@ class AgentService:
             # Auto-continuation: if process exited successfully but subtasks remain,
             # restart execution instead of marking as completed (max 10 continuation rounds)
             blocked_awaiting_review = False
+            failed_count = 0
+            pending_count = 0
             if return_code == 0 and spec_id and project_path and cmd and env:
                 plan_file = project_path / ".magestic-ai" / "specs" / spec_id / "implementation_plan.json"
                 if plan_file.exists():
                     try:
                         plan_data = json.loads(plan_file.read_text())
-                        pending_count = 0
                         completed_count = 0
                         total_count = 0
                         for phase in plan_data.get("phases", []):
@@ -1776,6 +1777,8 @@ class AgentService:
                                     pending_count += 1
                                 elif st == "completed":
                                     completed_count += 1
+                                elif st == "failed":
+                                    failed_count += 1
 
                         # Track continuation rounds to prevent infinite loops
                         continuation_key = f"_continuation_{task_id}"
@@ -1845,10 +1848,17 @@ class AgentService:
                                 f"{pending_count} subtasks still pending"
                             )
                         elif not blocked:
-                            # All subtasks done — clean up continuation tracker
+                            # No pending subtasks left - clean up continuation tracker
                             if hasattr(self, continuation_key):
                                 delattr(self, continuation_key)
-                            logger.info(f"[AgentService] All {total_count} subtasks completed for {spec_id}")
+                            if failed_count > 0:
+                                logger.warning(
+                                    f"[AgentService] Run finished with {failed_count} failed "
+                                    f"subtask(s) for {spec_id} "
+                                    f"({completed_count}/{total_count} completed)"
+                                )
+                            else:
+                                logger.info(f"[AgentService] All {total_count} subtasks completed for {spec_id}")
                     except (json.JSONDecodeError, OSError) as e:
                         logger.warning(f"[AgentService] Could not check subtask status for auto-continuation: {e}")
 
@@ -1856,6 +1866,11 @@ class AgentService:
             if spec_id and project_path:
                 if blocked_awaiting_review:
                     status = "human_review"
+                elif failed_count > 0 and pending_count == 0 and return_code == 0:
+                    # Process exited 0 but the plan contains failed subtasks
+                    # (e.g. a ci-fix round that gave up). Do NOT mark it
+                    # completed - surface as failed -> human_review/errors.
+                    status = "failed"
                 else:
                     status = "completed" if return_code == 0 else "failed"
                 logger.info(f"[AgentService._monitor_process] About to call _update_plan_status: spec_id={spec_id}, status={status}, task_id={task_id}, project_path={project_path}")

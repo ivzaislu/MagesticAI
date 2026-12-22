@@ -193,6 +193,66 @@ def test_append_ci_subtask_creates_phase_when_plan_empty():
     assert plan["phases"][0]["subtasks"][0]["id"] == "ci-fix-2"
 
 
+def test_append_ci_subtask_supersedes_failed_rounds():
+    """A fresh round replaces previously failed ci-fix subtasks."""
+    plan = {
+        "phases": [
+            {
+                "id": "1",
+                "subtasks": [
+                    {"id": "1.1", "status": "completed"},
+                    {"id": "ci-fix-1", "status": "failed"},
+                ],
+            }
+        ]
+    }
+    append_ci_subtask(plan, 2, ["unit"])
+    ids = [(s["id"], s["status"]) for s in plan["phases"][-1]["subtasks"]]
+    assert ("ci-fix-1", "failed") not in ids
+    assert ("ci-fix-2", "pending") in ids
+    assert ("1.1", "completed") in ids
+
+
+def test_append_ci_subtask_replaces_failed_same_id():
+    """A failed ci-fix-1 does not block re-adding a fresh pending ci-fix-1.
+
+    Regression: the idempotency check used to run before superseding, so a
+    failed subtask with the same id made the append a silent no-op and the
+    resumed agent had nothing to work on.
+    """
+    plan = {
+        "phases": [
+            {"id": "1", "subtasks": [{"id": "ci-fix-1", "status": "failed"}]}
+        ]
+    }
+    append_ci_subtask(plan, 1, ["unit"])
+    subtasks = plan["phases"][-1]["subtasks"]
+    assert len(subtasks) == 1
+    assert subtasks[0]["id"] == "ci-fix-1"
+    assert subtasks[0]["status"] == "pending"
+
+
+def test_append_ci_subtask_keeps_non_failed_ci_fix_rounds():
+    """Completed/in-progress ci-fix subtasks from earlier rounds stay."""
+    plan = {
+        "phases": [
+            {"id": "1", "subtasks": [{"id": "ci-fix-1", "status": "completed"}]}
+        ]
+    }
+    append_ci_subtask(plan, 2, ["unit"])
+    ids = [s["id"] for s in plan["phases"][-1]["subtasks"]]
+    assert ids == ["ci-fix-1", "ci-fix-2"]
+
+
+def test_append_ci_subtask_description_forbids_network_log_fetch():
+    plan = {"phases": [{"id": "1", "subtasks": []}]}
+    append_ci_subtask(plan, 1, ["unit"])
+    desc = plan["phases"][-1]["subtasks"][0]["description"]
+    assert "Do NOT download" in desc
+    assert "curl/gh" in desc
+    assert "read that file FIRST" in desc
+
+
 # ---------------------------------------------------------------------------
 # discovery
 # ---------------------------------------------------------------------------
