@@ -38,6 +38,7 @@ from __future__ import annotations
 
 import importlib
 import logging
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
@@ -299,8 +300,16 @@ def create_llm_client(
     kwargs: dict[str, Any] = {"model": model}
     # Text-only HTTP providers (e.g. OpenAICompatibleProvider) don't accept
     # working_dir; CLI-style providers (codex/gemini/ollama) and Claude do.
-    if provider_name != "openai-compatible":
+    # The agentic OpenAI-compatible provider DOES take working_dir (and the
+    # optional spec_dir for build-state tools), so wire those for agentic
+    # phases even though the provider name is "openai-compatible".
+    agentic_openai = (
+        provider_name == "openai-compatible" and phase in _AGENTIC_PHASES
+    )
+    if provider_name != "openai-compatible" or agentic_openai:
         kwargs["working_dir"] = project_dir
+        if agentic_openai and spec_dir is not None:
+            kwargs["spec_dir"] = Path(spec_dir)
     kwargs.update(get_provider_extra_kwargs(provider_name, model))
 
     return get_provider(provider_name, phase=phase, **kwargs)

@@ -78,7 +78,22 @@ _DEFAULT_TIMEOUT: int = 600
 # OPENAI_COMPATIBLE_MAX_TURNS env var.
 _DEFAULT_MAX_TURNS: int = 200
 _MAX_TURNS_ENV: str = "OPENAI_COMPATIBLE_MAX_TURNS"
-_DEFAULT_TOOL_NAMES: list[str] = ["Read", "Write", "Edit", "Bash", "Glob", "Grep"]
+# Default tool set for agentic sessions.  Includes the build-state bridges
+# (update_subtask_status / get_build_progress / record_*) which need a
+# spec_dir — when none is configured they return a harmless error message.
+_DEFAULT_TOOL_NAMES: list[str] = [
+    "Read",
+    "Write",
+    "Edit",
+    "Bash",
+    "Glob",
+    "Grep",
+    "WebFetch",
+    "update_subtask_status",
+    "get_build_progress",
+    "record_gotcha",
+    "record_discovery",
+]
 
 _PATH_CHAT: str = "/v1/chat/completions"
 _PATH_MODELS: str = "/v1/models"
@@ -123,6 +138,9 @@ class OpenAICompatibleAgenticProvider(BaseLLMProvider):
         api_key: Optional bearer token; skip for local servers.
         timeout: Per-request timeout in seconds (agentic needs more time).
         working_dir: Project directory — security boundary for tool execution.
+        spec_dir: Spec directory for build-state tools
+            (``update_subtask_status``, ``get_build_progress``,
+            ``record_gotcha``, ``record_discovery``).  Optional.
         max_turns: Maximum conversation turns before halting (loop safety).
             ``None`` (default) resolves to ``OPENAI_COMPATIBLE_MAX_TURNS``
             env var if set, else ``_DEFAULT_MAX_TURNS``.
@@ -143,6 +161,7 @@ class OpenAICompatibleAgenticProvider(BaseLLMProvider):
         api_key: str | None = None,
         timeout: int = _DEFAULT_TIMEOUT,
         working_dir: Path | str = Path("."),
+        spec_dir: Path | str | None = None,
         max_turns: int | None = None,
         repeat_guard_threshold: int | None = None,
         tool_names: list[str] | None = None,
@@ -156,6 +175,7 @@ class OpenAICompatibleAgenticProvider(BaseLLMProvider):
         self._api_key = api_key or None
         self._timeout = timeout
         self._working_dir = Path(working_dir).resolve()
+        self._spec_dir = Path(spec_dir).resolve() if spec_dir else None
         self._max_turns = max_turns
         self._repeat_guard = ToolRepeatGuard(repeat_guard_threshold)
         self._extra_headers: dict[str, str] = extra_headers or {}
@@ -167,6 +187,7 @@ class OpenAICompatibleAgenticProvider(BaseLLMProvider):
         self._executor = ToolExecutor(
             working_dir=self._working_dir,
             bash_timeout=min(timeout, 120),
+            spec_dir=self._spec_dir,
         )
 
         logger.debug(

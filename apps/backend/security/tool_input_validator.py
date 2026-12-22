@@ -18,6 +18,9 @@ TOOL_REQUIRED_KEYS: dict[str, list[str]] = {
     "Grep": ["pattern"],
     "WebFetch": ["url"],
     "WebSearch": ["query"],
+    "update_subtask_status": ["subtask_id", "status"],
+    "record_gotcha": ["gotcha"],
+    "record_discovery": ["file_path", "description"],
 }
 
 
