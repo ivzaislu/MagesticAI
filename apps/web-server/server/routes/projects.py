@@ -128,7 +128,7 @@ def load_projects() -> dict[str, dict]:
     """Load projects from disk."""
     projects_file = get_projects_file()
     if projects_file.exists():
-        return json.loads(projects_file.read_text())
+        return json.loads(projects_file.read_text(encoding="utf-8"))
     return {}
 
 
@@ -575,7 +575,7 @@ async def update_project_settings(project_id: str, settings: ProjectSettingsUpda
         # Read existing .env or start fresh
         existing = {}
         if env_path.exists():
-            for line in env_path.read_text().split("\n"):
+            for line in env_path.read_text(encoding="utf-8").split("\n"):
                 line = line.strip()
                 if line and not line.startswith("#") and "=" in line:
                     key, value = line.split("=", 1)
@@ -1019,7 +1019,7 @@ async def archive_tasks(project_id: str, request: ArchiveTasksRequest):
         plan = {}
         if plan_file.exists():
             try:
-                plan = json.loads(plan_file.read_text())
+                plan = json.loads(plan_file.read_text(encoding="utf-8"))
             except json.JSONDecodeError:
                 plan = {}
 
@@ -1084,7 +1084,7 @@ async def unarchive_tasks(project_id: str, request: UnarchiveTasksRequest):
             continue
 
         try:
-            plan = json.loads(plan_file.read_text())
+            plan = json.loads(plan_file.read_text(encoding="utf-8"))
         except json.JSONDecodeError:
             errors.append(f"Task {spec_id} has invalid plan file")
             continue

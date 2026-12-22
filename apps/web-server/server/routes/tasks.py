@@ -244,7 +244,7 @@ def get_next_spec_id(project_path: Path, title: str) -> str:
     persisted_max = 0
     if counter_file.exists():
         try:
-            persisted_max = int(counter_file.read_text().strip())
+            persisted_max = int(counter_file.read_text(encoding="utf-8").strip())
         except (ValueError, OSError):
             pass
 
@@ -312,10 +312,10 @@ def sync_worktree_to_main_spec(project_path: Path, spec_id: str) -> bool:
         return False
 
     try:
-        worktree_plan = json.loads(worktree_plan_file.read_text())
+        worktree_plan = json.loads(worktree_plan_file.read_text(encoding="utf-8"))
         main_plan = {}
         if main_plan_file.exists():
-            main_plan = json.loads(main_plan_file.read_text())
+            main_plan = json.loads(main_plan_file.read_text(encoding="utf-8"))
 
         # Count completed subtasks in each plan
         def count_completed(plan: dict) -> int:
@@ -394,7 +394,7 @@ def get_plan_with_worktree_sync(project_path: Path, spec_id: str) -> tuple[dict,
     plan = {}
     if plan_file.exists():
         try:
-            plan = json.loads(plan_file.read_text())
+            plan = json.loads(plan_file.read_text(encoding="utf-8"))
         except json.JSONDecodeError:
             pass
 
@@ -420,19 +420,19 @@ def load_spec_metadata(spec_dir: Path) -> dict:
     requirements_file = spec_dir / "requirements.json"
     if requirements_file.exists():
         try:
-            requirements = json.loads(requirements_file.read_text())
+            requirements = json.loads(requirements_file.read_text(encoding="utf-8"))
             if "title" in requirements:
                 metadata["title"] = requirements["title"]
             if "description" in requirements:
                 metadata["description"] = requirements["description"]
-        except (json.JSONDecodeError, KeyError):
+        except (json.JSONDecodeError, KeyError, UnicodeDecodeError):
             pass
 
     # Fall back to spec.md if requirements.json not available
     if not metadata["description"]:
         spec_file = spec_dir / "spec.md"
         if spec_file.exists():
-            content = spec_file.read_text()
+            content = spec_file.read_text(encoding="utf-8")
             # Extract title from first # heading if not already set
             if not metadata["title"] or metadata["title"] == spec_dir.name:
                 title_match = re.search(r"^#\s+(.+)$", content, re.MULTILINE)
@@ -449,7 +449,7 @@ def load_spec_metadata(spec_dir: Path) -> dict:
     task_logs_file = spec_dir / "task_logs.json"
     if task_logs_file.exists():
         try:
-            logs = json.loads(task_logs_file.read_text())
+            logs = json.loads(task_logs_file.read_text(encoding="utf-8"))
             phases = logs.get("phases", {})
 
             # First check for any active phase
@@ -485,7 +485,7 @@ def load_spec_metadata(spec_dir: Path) -> dict:
                             metadata["phase"] = "coding"
                             metadata["status"] = "human_review"
                             metadata["reviewReason"] = "completed"
-        except (json.JSONDecodeError, KeyError):
+        except (json.JSONDecodeError, KeyError, UnicodeDecodeError):
             pass
 
     # Try to load implementation_plan.json for status/subtasks
@@ -493,7 +493,7 @@ def load_spec_metadata(spec_dir: Path) -> dict:
     explicit_status = None  # Track if user explicitly set status via kanban
     if plan_file.exists():
         try:
-            plan = json.loads(plan_file.read_text())
+            plan = json.loads(plan_file.read_text(encoding="utf-8"))
             # Only set phase from plan if not already set from task_logs
             if not metadata["phase"]:
                 metadata["phase"] = plan.get("phase")
@@ -595,22 +595,22 @@ def load_spec_metadata(spec_dir: Path) -> dict:
                         files=files,
                         verification=verification,
                     ))
-        except (json.JSONDecodeError, KeyError):
+        except (json.JSONDecodeError, KeyError, UnicodeDecodeError):
             pass
 
     # Check for worktree
     worktree_marker = spec_dir / ".worktree_path"
     if worktree_marker.exists():
-        metadata["worktree_path"] = worktree_marker.read_text().strip()
+        metadata["worktree_path"] = worktree_marker.read_text(encoding="utf-8").strip()
         metadata["branch_name"] = f"openmagic-ai/{spec_dir.name}"
 
     # Load task metadata from requirements.json
     requirements_file = spec_dir / "requirements.json"
     if requirements_file.exists():
         try:
-            requirements = json.loads(requirements_file.read_text())
+            requirements = json.loads(requirements_file.read_text(encoding="utf-8"))
             metadata["task_metadata"] = requirements.get("metadata", {})
-        except (json.JSONDecodeError, KeyError):
+        except (json.JSONDecodeError, KeyError, UnicodeDecodeError):
             metadata["task_metadata"] = {}
     else:
         metadata["task_metadata"] = {}
@@ -647,7 +647,7 @@ def load_spec_metadata(spec_dir: Path) -> dict:
             metadata["status"] = "human_review"
             metadata["reviewReason"] = "qa_rejected"
         elif (spec_dir / "qa_report.md").exists():
-            report = (spec_dir / "qa_report.md").read_text()
+            report = (spec_dir / "qa_report.md").read_text(encoding="utf-8")
             if "PASSED" in report.upper():
                 metadata["status"] = "human_review"
                 metadata["reviewReason"] = "completed"
@@ -739,7 +739,7 @@ def get_execution_progress(spec_dir: Path, subtasks: list) -> dict | None:
         return None
 
     try:
-        task_logs = json.loads(task_logs_file.read_text())
+        task_logs = json.loads(task_logs_file.read_text(encoding="utf-8"))
         phases = task_logs.get("phases", {})
 
         # Determine current phase from task_logs status
@@ -866,7 +866,7 @@ def task_to_dict(task: Task) -> dict:
                 plan_file = spec_dir / "implementation_plan.json"
                 if plan_file.exists():
                     try:
-                        plan = json.loads(plan_file.read_text())
+                        plan = json.loads(plan_file.read_text(encoding="utf-8"))
                         if "archivedAt" in plan:
                             archive_metadata["archivedAt"] = plan["archivedAt"]
                         if "archivedInVersion" in plan:
@@ -1099,7 +1099,7 @@ async def generate_clarifications(task_id: str):
     if not req_file.exists():
         return ClarificationResponse(skip=True, skipReason="No requirements found.")
 
-    requirements = json.loads(req_file.read_text())
+    requirements = json.loads(req_file.read_text(encoding="utf-8"))
     title = requirements.get("title", "")
     description = requirements.get("description", "")
 
@@ -1131,14 +1131,14 @@ async def submit_clarification_answers(task_id: str, request: ClarificationAnswe
     # Update requirements.json description
     req_file = spec_dir / "requirements.json"
     if req_file.exists():
-        requirements = json.loads(req_file.read_text())
+        requirements = json.loads(req_file.read_text(encoding="utf-8"))
         requirements["description"] = requirements.get("description", "") + appendix
         req_file.write_text(json.dumps(requirements, indent=2))
 
     # Append to spec.md
     spec_file = spec_dir / "spec.md"
     if spec_file.exists():
-        content = spec_file.read_text()
+        content = spec_file.read_text(encoding="utf-8")
         # Insert before ## Notes section if it exists, otherwise append
         if "\n## Notes\n" in content:
             content = content.replace("\n## Notes\n", f"{appendix}\n## Notes\n")
@@ -1238,7 +1238,7 @@ async def update_task(task_id: str, update: TaskUpdate):
     # Update spec.md if title/description changed
     if update.title or update.description:
         spec_file = spec_dir / "spec.md"
-        current_content = spec_file.read_text() if spec_file.exists() else ""
+        current_content = spec_file.read_text(encoding="utf-8") if spec_file.exists() else ""
 
         if update.title:
             # Replace first heading
@@ -1283,7 +1283,7 @@ async def update_task(task_id: str, update: TaskUpdate):
         requirements = {}
         if requirements_file.exists():
             try:
-                requirements = json.loads(requirements_file.read_text())
+                requirements = json.loads(requirements_file.read_text(encoding="utf-8"))
             except json.JSONDecodeError:
                 pass
 
@@ -1314,7 +1314,7 @@ async def update_task(task_id: str, update: TaskUpdate):
             task_metadata = {}
             if task_metadata_file.exists():
                 try:
-                    task_metadata = json.loads(task_metadata_file.read_text())
+                    task_metadata = json.loads(task_metadata_file.read_text(encoding="utf-8"))
                 except json.JSONDecodeError:
                     pass
 
@@ -1430,7 +1430,7 @@ async def approve_plan(task_id: str, request: ApprovePlanRequest = ApprovePlanRe
             import logging
             logger = logging.getLogger(__name__)
             logger.info(f"[ApprovePlan] Reading plan file: {plan_file}")
-            plan = json.loads(plan_file.read_text())
+            plan = json.loads(plan_file.read_text(encoding="utf-8"))
             logger.info(f"[ApprovePlan] Current status: {plan.get('status')}, planStatus: {plan.get('planStatus')}, reviewReason: {plan.get('reviewReason')}")
 
             # Update BOTH status and planStatus fields
@@ -1484,7 +1484,7 @@ async def approve_plan(task_id: str, request: ApprovePlanRequest = ApprovePlanRe
             mode = "full"
             if task_metadata_file.exists():
                 try:
-                    metadata = json.loads(task_metadata_file.read_text())
+                    metadata = json.loads(task_metadata_file.read_text(encoding="utf-8"))
                     mode = metadata.get("mode", "full")
                 except (json.JSONDecodeError, OSError):
                     pass
@@ -1555,7 +1555,7 @@ async def get_plan_html(task_id: str):
 
         # Return the HTML content
         from fastapi.responses import HTMLResponse
-        return HTMLResponse(content=html_file.read_text(), status_code=200)
+        return HTMLResponse(content=html_file.read_text(encoding="utf-8"), status_code=200)
 
     except ImportError as e:
         raise HTTPException(
@@ -1620,7 +1620,7 @@ async def get_task_logs(task_id: str):
 
     if task_logs_file:
         try:
-            task_logs = json.loads(task_logs_file.read_text())
+            task_logs = json.loads(task_logs_file.read_text(encoding="utf-8"))
             logger.info(f"[GetTaskLogs] Successfully loaded task_logs.json, has phases: {'phases' in task_logs}")
             result = {
                 "specId": task_logs.get("spec_id", spec_id),
@@ -1633,7 +1633,7 @@ async def get_task_logs(task_id: str):
             for check_dir in [worktree_spec_dir, spec_dir]:
                 build_progress = check_dir / "build-progress.txt"
                 if build_progress.exists():
-                    result["buildProgress"] = build_progress.read_text()
+                    result["buildProgress"] = build_progress.read_text(encoding="utf-8")
                     break
 
             logger.info(f"[GetTaskLogs] Returning phase-based logs with {len(result.get('phases', {}))} phases")
@@ -1651,7 +1651,7 @@ async def get_task_logs(task_id: str):
     plan_file = spec_dir / "implementation_plan.json"
     if plan_file.exists():
         try:
-            plan = json.loads(plan_file.read_text())
+            plan = json.loads(plan_file.read_text(encoding="utf-8"))
             if "logs" in plan:
                 logs.extend(plan["logs"])
         except json.JSONDecodeError:
@@ -1662,7 +1662,7 @@ async def get_task_logs(task_id: str):
     if qa_report.exists():
         logs.append({
             "type": "qa_report",
-            "content": qa_report.read_text(),
+            "content": qa_report.read_text(encoding="utf-8"),
             "timestamp": datetime.fromtimestamp(qa_report.stat().st_mtime).isoformat(),
         })
 
@@ -1672,7 +1672,7 @@ async def get_task_logs(task_id: str):
     for check_dir in [worktree_spec_dir, spec_dir]:
         build_progress = check_dir / "build-progress.txt"
         if build_progress.exists():
-            result["buildProgress"] = build_progress.read_text()
+            result["buildProgress"] = build_progress.read_text(encoding="utf-8")
             break
 
     return result
@@ -1737,7 +1737,7 @@ async def get_worktree_merge_preview(task_id: str):
     if not projects_file.exists():
         return {"success": False, "error": "No projects configured"}
 
-    projects_data = json.loads(projects_file.read_text())
+    projects_data = json.loads(projects_file.read_text(encoding="utf-8"))
 
     # task_id may be "project_id:spec_id" (full format used by the UI) or a
     # bare "spec_id". The project scan below matches the spec directory,
@@ -1766,7 +1766,7 @@ async def get_worktree_merge_preview(task_id: str):
             # Found the task
             impl_plan = spec_dir / "implementation_plan.json"
             if impl_plan.exists():
-                task_info = json.loads(impl_plan.read_text())
+                task_info = json.loads(impl_plan.read_text(encoding="utf-8"))
             break
     else:
         return {"success": False, "error": f"Task {task_id} not found"}
@@ -2083,7 +2083,7 @@ async def resolve_worktree_conflicts(task_id: str, options: ConflictResolveOptio
         if not projects_file.exists():
             return {"success": False, "error": "Projects file not found"}
 
-        projects_data = json.loads(projects_file.read_text())
+        projects_data = json.loads(projects_file.read_text(encoding="utf-8"))
 
         # Handle dict format where keys are project IDs
         if isinstance(projects_data, dict):
@@ -2245,7 +2245,7 @@ async def resolve_worktree_conflicts(task_id: str, options: ConflictResolveOptio
                 failed_files.append({"file": file_path, "error": "File not found"})
                 continue
 
-            content = full_path.read_text()
+            content = full_path.read_text(encoding="utf-8")
 
             if "<<<<<<< " not in content:
                 logger.info(f"File {file_path} has no conflict markers, staging")
@@ -2365,7 +2365,7 @@ async def resolve_uncommitted_conflicts(task_id: str):
     if not projects_file.exists():
         return {"success": False, "error": "No projects configured"}
 
-    projects_data = json.loads(projects_file.read_text())
+    projects_data = json.loads(projects_file.read_text(encoding="utf-8"))
 
     # Find the task across all projects
     project_path = None
@@ -2523,7 +2523,7 @@ async def resolve_uncommitted_conflicts(task_id: str):
                         # Read directly from working directory
                         working_file = project_path / file_path
                         if working_file.exists():
-                            local_content = working_file.read_text()
+                            local_content = working_file.read_text(encoding="utf-8")
                 except Exception:
                     pass
 
@@ -2632,7 +2632,7 @@ async def resolve_git_merge_conflicts(task_id: str):
     if not projects_file.exists():
         return {"success": False, "error": "No projects configured"}
 
-    projects_data = json.loads(projects_file.read_text())
+    projects_data = json.loads(projects_file.read_text(encoding="utf-8"))
 
     # Find the task across all projects
     project_path = None
@@ -2744,7 +2744,7 @@ async def resolve_git_merge_conflicts(task_id: str):
                 continue
 
             # Read file content with conflict markers
-            content = full_path.read_text()
+            content = full_path.read_text(encoding="utf-8")
 
             # Check if file actually has conflict markers
             if "<<<<<<< " not in content:
@@ -2818,7 +2818,7 @@ async def resolve_git_merge_conflicts(task_id: str):
         merge_head_file = work_path / ".git" / "MERGE_HEAD"
         merge_branch = "task branch"
         if merge_head_file.exists():
-            merge_commit = merge_head_file.read_text().strip()[:8]
+            merge_commit = merge_head_file.read_text(encoding="utf-8").strip()[:8]
             # Try to get branch name from the merge
             result = subprocess.run(
                 ["git", "name-rev", "--name-only", merge_commit],
@@ -2906,7 +2906,7 @@ async def abort_worktree_merge(task_id: str):
         if not projects_file.exists():
             return {"success": False, "error": "Projects file not found"}
 
-        projects_data = json.loads(projects_file.read_text())
+        projects_data = json.loads(projects_file.read_text(encoding="utf-8"))
 
         # Handle dict format where keys are project IDs
         if isinstance(projects_data, dict):
@@ -3030,7 +3030,7 @@ async def create_pr_from_task(task_id: str, options: CreatePRFromTaskOptions = N
         if not projects_file.exists():
             return {"success": False, "error": "Projects file not found"}
 
-        projects_data = json.loads(projects_file.read_text())
+        projects_data = json.loads(projects_file.read_text(encoding="utf-8"))
 
         # Handle dict format where keys are project IDs
         if isinstance(projects_data, dict):
@@ -3172,7 +3172,7 @@ async def create_pr_from_task(task_id: str, options: CreatePRFromTaskOptions = N
     reqs: dict = {}
     if req_file.exists():
         try:
-            reqs = json.loads(req_file.read_text())
+            reqs = json.loads(req_file.read_text(encoding="utf-8"))
         except json.JSONDecodeError:
             reqs = {}
 
@@ -3180,7 +3180,7 @@ async def create_pr_from_task(task_id: str, options: CreatePRFromTaskOptions = N
     pr_body = options.body or reqs.get("description") or reqs.get("taskDescription") or ""
     if not pr_body and spec_file.exists():
         try:
-            pr_body = spec_file.read_text()[:2000]
+            pr_body = spec_file.read_text(encoding="utf-8")[:2000]
         except Exception:
             pr_body = ""
 
@@ -3248,7 +3248,7 @@ async def create_pr_from_task(task_id: str, options: CreatePRFromTaskOptions = N
     # can reuse this PR instead of creating duplicates on repeat ships.
     if pr_number and req_file.exists():
         try:
-            reqs = json.loads(req_file.read_text())
+            reqs = json.loads(req_file.read_text(encoding="utf-8"))
             metadata = reqs.setdefault("metadata", {})
             metadata["githubPrNumber"] = pr_number
             metadata["githubPrUrl"] = pr_url
@@ -3291,7 +3291,7 @@ async def ship_task(task_id: str):
     if not projects_file.exists():
         return {"success": False, "error": "Projects file not found"}
 
-    projects_data = json.loads(projects_file.read_text())
+    projects_data = json.loads(projects_file.read_text(encoding="utf-8"))
 
     project = None
     if isinstance(projects_data, dict):
@@ -3313,7 +3313,7 @@ async def ship_task(task_id: str):
     reqs: dict = {}
     if req_file.exists():
         try:
-            reqs = json.loads(req_file.read_text())
+            reqs = json.loads(req_file.read_text(encoding="utf-8"))
         except json.JSONDecodeError:
             reqs = {}
 
@@ -3411,7 +3411,7 @@ async def ship_task(task_id: str):
         updates["githubShippedAt"] = datetime.now().isoformat()
     if updates and req_file.exists():
         try:
-            reqs = json.loads(req_file.read_text())
+            reqs = json.loads(req_file.read_text(encoding="utf-8"))
             md = reqs.setdefault("metadata", {})
             md.update(updates)
             req_file.write_text(json.dumps(reqs, indent=2))
@@ -3455,7 +3455,7 @@ async def publish_task(task_id: str):
     if not projects_file.exists():
         return {"success": False, "error": "Projects file not found"}
 
-    projects_data = json.loads(projects_file.read_text())
+    projects_data = json.loads(projects_file.read_text(encoding="utf-8"))
 
     project = None
     if isinstance(projects_data, dict):
@@ -3531,7 +3531,7 @@ async def publish_task(task_id: str):
     reqs: dict = {}
     if req_file.exists():
         try:
-            reqs = json.loads(req_file.read_text())
+            reqs = json.loads(req_file.read_text(encoding="utf-8"))
         except json.JSONDecodeError:
             reqs = {}
 
@@ -3557,7 +3557,7 @@ async def publish_task(task_id: str):
             spec_file = spec_dir / "spec.md"
             if spec_file.exists():
                 try:
-                    pr_body = spec_file.read_text()[:2000]
+                    pr_body = spec_file.read_text(encoding="utf-8")[:2000]
                 except OSError:
                     pr_body = ""
         pr_body = (pr_body or "").strip()
@@ -3601,7 +3601,7 @@ async def publish_task(task_id: str):
         updates["githubPrUrl"] = pr_url
     if req_file.exists():
         try:
-            reqs = json.loads(req_file.read_text())
+            reqs = json.loads(req_file.read_text(encoding="utf-8"))
             md = reqs.setdefault("metadata", {})
             md.update(updates)
             req_file.write_text(json.dumps(reqs, indent=2))
@@ -3640,7 +3640,7 @@ async def merge_worktree(task_id: str, options: WorktreeMergeOptions = None):
         if not projects_file.exists():
             return {"success": False, "error": "Projects file not found"}
 
-        projects_data = json.loads(projects_file.read_text())
+        projects_data = json.loads(projects_file.read_text(encoding="utf-8"))
 
         # Handle dict format where keys are project IDs
         if isinstance(projects_data, dict):
@@ -3808,7 +3808,7 @@ async def get_worktree_status(task_id: str):
             }
         }
 
-    projects_data = json.loads(projects_file.read_text())
+    projects_data = json.loads(projects_file.read_text(encoding="utf-8"))
 
     # Handle both dict format (id -> project) and list format
     project_path = None
@@ -3960,7 +3960,7 @@ async def get_worktree_diff(task_id: str):
             "error": "No projects configured"
         }
 
-    projects_data = json.loads(projects_file.read_text())
+    projects_data = json.loads(projects_file.read_text(encoding="utf-8"))
 
     # Handle both dict format (id -> project) and list format
     project_path = None
@@ -4174,7 +4174,7 @@ async def discard_worktree(task_id: str):
             return {"success": False, "error": "Projects file not found"}
 
         import json
-        projects_data = json.loads(projects_file.read_text())
+        projects_data = json.loads(projects_file.read_text(encoding="utf-8"))
 
         # Handle dict format where keys are project IDs
         if isinstance(projects_data, dict):
