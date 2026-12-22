@@ -33,12 +33,26 @@ interface AddProjectModalProps {
   onProjectAdded?: (project: Project, needsInit: boolean) => void;
 }
 
-// Default projects folder - can be customized
-const DEFAULT_PROJECTS_FOLDER = '/home';
+interface HomeInfo {
+  home: string;
+  platform: string;
+  drives?: string[];
+}
+
+// Placeholder examples per platform for the path inputs.
+function platformPlaceholders(platform: string): { folder: string; custom: string } {
+  if (platform === 'win32') {
+    return { folder: 'C:\\Users\\you\\projects', custom: 'C:\\Users\\you\\projects\\my-project' };
+  }
+  return { folder: '/home/user/projects', custom: '/home/user/projects/my-project' };
+}
 
 export function AddProjectModal({ open, onOpenChange, onProjectAdded }: AddProjectModalProps) {
   const { t } = useTranslation('dialogs');
-  const [projectsFolder, setProjectsFolder] = useState(DEFAULT_PROJECTS_FOLDER);
+  // Default projects folder comes from the backend (/api/files/home) so it
+  // is platform-correct: %USERPROFILE% on Windows, $HOME on POSIX.
+  const [homeInfo, setHomeInfo] = useState<HomeInfo | null>(null);
+  const [projectsFolder, setProjectsFolder] = useState('');
   const [discoveredProjects, setDiscoveredProjects] = useState<DiscoveredProject[]>([]);
   const [selectedProject, setSelectedProject] = useState<DiscoveredProject | null>(null);
   const [customPath, setCustomPath] = useState('');
@@ -65,8 +79,9 @@ export function AddProjectModal({ open, onOpenChange, onProjectAdded }: AddProje
   const claudeReadyCount = discoveredProjects.filter(p => p.has_claude_md).length;
 
   // Scan for projects when folder changes
-  const scanProjects = useCallback(async () => {
-    if (!projectsFolder.trim()) return;
+  const scanProjects = useCallback(async (folderOverride?: string) => {
+    const folder = (folderOverride ?? projectsFolder).trim();
+    if (!folder) return;
 
     setIsScanning(true);
     setError(null);
@@ -74,7 +89,7 @@ export function AddProjectModal({ open, onOpenChange, onProjectAdded }: AddProje
     setSelectedProject(null);
 
     try {
-      const result = await window.API.discoverProjects(projectsFolder, 2);
+      const result = await window.API.discoverProjects(folder, 2);
       if (result.success && result.data) {
         setDiscoveredProjects(result.data);
         if (result.data.length === 0) {
@@ -90,18 +105,38 @@ export function AddProjectModal({ open, onOpenChange, onProjectAdded }: AddProje
     }
   }, [projectsFolder]);
 
-  // Scan on modal open
+  // Scan on modal open. Default folder comes from the backend home info
+  // (platform-correct: %USERPROFILE% on Windows, $HOME on POSIX).
   useEffect(() => {
-    if (open) {
-      setCustomPath('');
-      setSelectedProject(null);
-      setUseCustomPath(false);
-      setShowClaudeReadyOnly(false);
-      setError(null);
-      setCreatedDirPath(null);
-      scanProjects();
+    if (!open) return;
+    setCustomPath('');
+    setSelectedProject(null);
+    setUseCustomPath(false);
+    setShowClaudeReadyOnly(false);
+    setError(null);
+    setCreatedDirPath(null);
+
+    const current = projectsFolder.trim();
+    if (current) {
+      scanProjects(current);
+      return;
     }
-  }, [open, scanProjects]);
+    (async () => {
+      let folder = '';
+      try {
+        const result = await window.API.getHomeInfo();
+        if (result.success && result.data) {
+          setHomeInfo(result.data);
+          folder = result.data.home;
+          setProjectsFolder(folder);
+        }
+      } catch {
+        // No home info — user enters the path manually
+      }
+      if (folder) scanProjects(folder);
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
 
   const handleAddProject = async () => {
     const path = useCustomPath ? customPath.trim() : selectedProject?.path;
@@ -180,14 +215,14 @@ export function AddProjectModal({ open, onOpenChange, onProjectAdded }: AddProje
             <div className="flex gap-2">
               <Input
                 id="projects-folder"
-                placeholder="/home/user/projects"
+                placeholder={platformPlaceholders(homeInfo?.platform ?? '').folder}
                 value={projectsFolder}
                 onChange={(e) => setProjectsFolder(e.target.value)}
                 onKeyDown={handleKeyDown}
               />
               <Button
                 variant="outline"
-                onClick={scanProjects}
+                onClick={() => scanProjects()}
                 disabled={isScanning || !projectsFolder.trim()}
               >
                 {isScanning ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
@@ -284,7 +319,7 @@ export function AddProjectModal({ open, onOpenChange, onProjectAdded }: AddProje
               <Label htmlFor="custom-path">Custom Project Path</Label>
               <Input
                 id="custom-path"
-                placeholder="/home/user/projects/my-project"
+                placeholder={platformPlaceholders(homeInfo?.platform ?? '').custom}
                 value={customPath}
                 onChange={(e) => setCustomPath(e.target.value)}
                 onKeyDown={handleKeyDown}

@@ -6,6 +6,7 @@ Handles GitHub OAuth, repository management, issues, PRs, and releases.
 
 import asyncio
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -15,6 +16,8 @@ from pathlib import Path as FilePath
 from fastapi import APIRouter, Query
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
+
+from ..cli_paths import resolve_cli_binary
 
 router = APIRouter()
 
@@ -369,6 +372,124 @@ async def check_github_cli():
     return {"success": True, "data": {"installed": result["success"], "version": version}}
 
 
+def _find_gh_path() -> str | None:
+    """Locate gh.exe: PATH first, then the default installer location.
+
+    Delegates to :func:`server.cli_paths.resolve_cli_binary` (Windows
+    candidates + WinGet Links); the Program Files installer directory is
+    passed as an extra candidate.
+    """
+    program_files = os.environ.get("ProgramFiles")
+    extra: list[FilePath] = []
+    if program_files:
+        extra.append(FilePath(program_files) / "GitHub CLI" / "gh.exe")
+    return resolve_cli_binary("gh", extra_candidates=extra)
+
+
+def _install_github_cli_windows() -> dict:
+    """Windows install path for GitHub CLI via winget (no bash, no apt).
+
+    1. If gh is already installed (PATH or Program Files) → done
+    2. winget not available → honest error with manual install instructions
+    3. winget install --id GitHub.cli (silent, agreements accepted)
+    4. Verify with gh --version
+    """
+    import logging
+
+    log = logging.getLogger(__name__)
+
+    # Step 1: Check if gh is already installed
+    gh_path = _find_gh_path()
+    if gh_path:
+        try:
+            result = subprocess.run(
+                [gh_path, "--version"],
+                capture_output=True, text=True, timeout=10,
+            )
+            if result.returncode == 0:
+                return {
+                    "success": True,
+                    "data": {
+                        "message": "GitHub CLI is already installed",
+                        "version": result.stdout.strip(),
+                        "steps_completed": ["already-installed"],
+                    },
+                }
+        except Exception:
+            pass
+
+    # Step 2: Install via winget
+    winget_path = shutil.which("winget")
+    if not winget_path:
+        return {
+            "success": False,
+            "error": (
+                "not supported on Windows: winget not found. "
+                "Install GitHub CLI manually from https://cli.github.com/ "
+                "(MSI installer) or run 'winget install GitHub.cli', then retry."
+            ),
+        }
+
+    try:
+        log.info("Installing GitHub CLI via winget...")
+        result = subprocess.run(
+            [
+                winget_path, "install", "--id", "GitHub.cli", "-e",
+                "--silent",
+                "--accept-package-agreements",
+                "--accept-source-agreements",
+            ],
+            capture_output=True,
+            text=True,
+            timeout=600,
+        )
+        if result.returncode != 0:
+            error_detail = result.stderr.strip() or result.stdout.strip()
+            return {
+                "success": False,
+                "error": f"Failed to install GitHub CLI: {error_detail[-500:]}",
+            }
+    except subprocess.TimeoutExpired:
+        return {"success": False, "error": "Installation timed out (600s)"}
+    except Exception as e:
+        return {"success": False, "error": f"Installation failed: {e}"}
+
+    # Step 3: Verify installation (fresh install may not be on the current
+    # PATH yet — check the default installer location as well)
+    gh_path = _find_gh_path()
+    if not gh_path:
+        return {
+            "success": False,
+            "error": (
+                "winget reported success but gh was not found on PATH or in "
+                "Program Files. You may need to restart the app."
+            ),
+        }
+    try:
+        result = subprocess.run(
+            [gh_path, "--version"],
+            capture_output=True, text=True, timeout=10,
+        )
+        if result.returncode == 0:
+            return {
+                "success": True,
+                "data": {
+                    "message": "GitHub CLI installed successfully",
+                    "version": result.stdout.strip(),
+                    "steps_completed": ["gh-installed"],
+                },
+            }
+        return {
+            "success": False,
+            "error": f"Installation completed but verification failed: {result.stderr.strip()}",
+        }
+    except Exception as e:
+        return {
+            "success": False,
+            "error": f"Installation completed but verification failed: {e}",
+        }
+
+
 @router.post("/cli/install")
 def install_github_cli():
     """Install GitHub CLI (gh) from the official GitHub repository.
@@ -379,11 +500,16 @@ def install_github_cli():
 
     Requires root access (runs in Docker container as root entrypoint).
     Uses sync def to avoid blocking the event loop with subprocess.run.
+    On Windows the apt flow doesn't apply — a dedicated winget-based path
+    is used instead (no bash).
     """
     import logging
     import shlex
 
     log = logging.getLogger(__name__)
+
+    if sys.platform == "win32":
+        return _install_github_cli_windows()
 
     def _run(args: list[str], timeout: int = 30) -> subprocess.CompletedProcess:
         """Run a command inside a login shell."""
@@ -552,7 +678,7 @@ async def _monitor_gh_auth(proc: asyncio.subprocess.Process):
             _gh_auth_status = {"complete": True, "success": False,
                                "error": "Authentication flow did not complete. Please try again."}
             log.warning(f"[GitHub Auth] Process exited with code {proc.returncode}")
-    except asyncio.TimeoutError:
+    except TimeoutError:
         _gh_auth_status = {"complete": True, "success": False,
                            "error": "Authentication timed out after 5 minutes."}
         try:
@@ -628,7 +754,7 @@ async def start_github_auth():
                 while True:
                     try:
                         line = await asyncio.wait_for(stream.readline(), timeout=15)
-                    except asyncio.TimeoutError:
+                    except TimeoutError:
                         break
                     if not line:
                         break

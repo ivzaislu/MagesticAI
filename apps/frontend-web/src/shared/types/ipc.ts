@@ -566,6 +566,7 @@ export interface API {
 
   // Project discovery
   discoverProjects: (basePath: string, maxDepth?: number) => Promise<IPCResult<DiscoveredProject[]>>;
+  getHomeInfo: () => Promise<IPCResult<{ home: string; platform: string; drives?: string[] }>>;
 
   // Git operations
   getGitBranches: (projectPath: string) => Promise<IPCResult<string[]>>;

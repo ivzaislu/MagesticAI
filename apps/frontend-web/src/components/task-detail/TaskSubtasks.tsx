@@ -148,7 +148,7 @@ export const TaskSubtasks = memo(function TaskSubtasks({ task }: TaskSubtasksPro
                                 className="text-xs font-mono cursor-help"
                               >
                                 <FileCode className="mr-1 h-3 w-3" />
-                                {file.split('/').pop()}
+                                {file.split(/[/\\]/).pop()}
                               </Badge>
                             </TooltipTrigger>
                             <TooltipContent side="top" className="font-mono text-xs">
