@@ -33,6 +33,23 @@ Claude models, the matching provider client otherwise); use
 `providers/factory.get_provider()` for raw providers. Default models are
 `openai:gpt-4o-mini` (`DEFAULT_PHASE_MODEL`, `DEFAULT_UTILITY_MODEL`).
 
+## Where to look
+
+| Задача | Где искать |
+|---|---|
+| CI-монитор (авто-фикс красных проверок PR) | `apps/web-server/server/services/ci_monitor_service.py` (обнаружение, фикс-раунды, пуш, `ci_monitor_state.json` в spec-директории задачи); тесты `apps/web-server/tests/test_ci_monitor_service.py` |
+| Логика агента (planner/coder/QA) | `apps/backend/agents/`, промпты `apps/backend/prompts/` |
+| LLM-провайдеры | `apps/backend/providers/factory.py` (`create_llm_client`), agentic-цикл OpenAI-пути `providers/openai_compatible_agentic.py` |
+| Инструменты агента (definitions/executor) | `apps/backend/tools/definitions.py`, `apps/backend/tools/executor.py`; security-парсер команд `apps/backend/security/parser.py` |
+| REST/WebSocket бэкенд веб-UI | `apps/web-server/server/routes/`, сервисы `apps/web-server/server/services/` |
+| Синк файлов worktree → spec | `apps/web-server/server/services/agent_service.py` (`_sync_worktree_files`) |
+| Git worktree изоляция | `apps/backend/cli/worktree.py` |
+| Память Graphiti | `apps/backend/integrations/graphiti/` |
+| BMad (сложность, трэки, персоны) | `apps/backend/integrations/bmad/` |
+| Frontend (React) | `apps/frontend-web/src/`, i18n `src/shared/i18n/locales/{en,fr}/` |
+
+Планы/бэклог сессии: `.opencode/memory/BACKLOG.md` (локально, не в git).
+
 ## Project Structure
 
 ```
