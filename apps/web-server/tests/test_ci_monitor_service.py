@@ -86,6 +86,26 @@ def test_extract_failure_lines_strips_gh_debug_noise():
     assert "* Request" not in extract
 
 
+def test_extract_failure_lines_catches_kotlin_compile_errors():
+    """Kotlin compiler errors carry a GH Actions line prefix, so '^e: '
+    missed them - the round-2 feedback had 'Compilation error. See log'
+    but none of the actual 'e: ...Unresolved reference' lines."""
+    log = "\n".join(
+        [
+            "> Task :app:compileDebugUnitTestKotlin FAILED",
+            "unit-tests\tCompile and run tests (no APK)\t2026-12-22T09:46:16.4211818Z "
+            "e: file:///home/runner/work/x/XTest.kt:45:9 Unresolved reference 'runCurrent'.",
+            "unit-tests\tCompile and run tests (no APK)\t2026-12-22T09:46:16.4215169Z "
+            "e: file:///home/runner/work/x/XTest.kt:49:9 Unresolved reference 'runCurrent'.",
+            "* What went wrong:",
+            "BUILD FAILED in 1m 44s",
+        ]
+    )
+    extract = extract_failure_lines(log)
+    assert "XTest.kt:45:9" in extract
+    assert "Unresolved reference 'runCurrent'" in extract
+
+
 # ---------------------------------------------------------------------------
 # run_to_check (gh run list -> internal check shape)
 # ---------------------------------------------------------------------------
@@ -422,3 +442,76 @@ def test_build_feedback_md_contains_key_facts():
     assert "unit-tests" in md
     assert "BUILD FAILED" in md
     assert "Do NOT push" in md
+
+
+def test_extract_failure_lines_noise_only_log_returns_empty():
+    """A log whose every line is gh request-trace noise must extract to an
+    empty string, not to the noise itself.  Regression: the round-2 feedback
+    was pure '* Request ...' lines because the fallback tail kept them."""
+    log = "\n".join(
+        [
+            "* Request at 2026-12-22 12:28:05.990352616 +0100 CET m=+0.013470884",
+            "* Request to https://api.github.com/repos/o/r/actions/runs/1",
+            "* Request took 351.300703ms",
+            "* Response status: 200",
+        ]
+    )
+    assert extract_failure_lines(log) == ""
+
+
+def test_extract_failure_lines_fallback_still_drops_stack_noise():
+    """Fallback tail (no failure-line match) must not be pure stack frames."""
+    log = "\n".join(
+        ["ordinary build line"] * 5
+        + [f"\tat org.gradle.internal.X{i}.run(X{i}.kt:1)" for i in range(50)]
+    )
+    out = extract_failure_lines(log)
+    assert "\tat org.gradle" not in out
+
+
+def test_failed_logs_skips_run_without_logs_and_uses_next_same_name(monkeypatch):
+    """Duplicated check names: the FIRST run's log is unavailable (empty
+    stdout, trace-only stderr); the SECOND run carries the real failure.
+    The feedback must contain the second run's extract - not noise, and not
+    nothing.  Regression: name-dedup kept the first (empty) run and the
+    feedback ended up as gh HTTP traces only."""
+    import asyncio
+
+    import server.services.ci_monitor_service as svc
+
+    def fake_run(cmd, capture_output, text, timeout):
+        rid = cmd[3]  # ["gh", "run", "view", <rid>, "--repo", ...]
+
+        class R:
+            if rid == "111":
+                stdout = ""
+                stderr = "* Request to https://api.github.com/x\n* Request took 1ms\n"
+            else:
+                stdout = (
+                    "unit-tests\tstep\t2026-12-22T09:46:16Z "
+                    "e: file:///home/runner/work/x/XTest.kt:45:9 "
+                    "Unresolved reference 'runCurrent'.\n"
+                )
+                stderr = ""
+
+        return R()
+
+    monkeypatch.setattr(svc.subprocess, "run", fake_run)
+
+    target = WatchTarget(
+        task_id="pid:spec",
+        project_id="pid",
+        project_path=Path("/p"),
+        spec_id="spec",
+        pr_number=6,
+        repo="o/r",
+    )
+    failed = [
+        {"name": "unit-tests", "link": "https://github.com/o/r/actions/runs/111"},
+        {"name": "unit-tests", "link": "https://github.com/o/r/actions/runs/222"},
+    ]
+    logs = asyncio.run(CIMonitorService._fetch_failed_logs(None, target, failed))
+    assert "run 222" in logs
+    assert "XTest.kt:45:9" in logs
+    assert "* Request" not in logs
+    assert "run 111" not in logs

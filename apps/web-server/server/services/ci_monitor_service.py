@@ -65,7 +65,13 @@ _FAILURE_LINE_RE = re.compile(
     r"|AssertionError|AssertionFailedError|ComparisonFailure|MultipleFailuresError"
     r"|expected:.*but was:"
     r"|What went wrong"
-    r"|^e: |error:"
+    # Kotlin/Gradle compiler errors: "e: file:///...X.kt:45:9 Unresolved
+    # reference ...".  On GitHub Actions the line carries a
+    # "unit-tests\t...\t<timestamp>Z " prefix, so anchor on whitespace
+    # (or line start), not on "^".
+    r"|(?:^|\s)e: "
+    r"|error:"
+    r"|Unresolved reference"
     r"|Caused by:"
     r"|Test.*failed|tests? failed",
     re.IGNORECASE,
@@ -111,7 +117,11 @@ def extract_failure_lines(output: str) -> str:
         i = j
 
     if not picked:
-        text = "\n".join(lines[-LOG_TAIL_LINES:])
+        # Fallback tail: still drop known noise (stack frames, gh request
+        # traces) so the feedback is never pure noise.  An empty result
+        # tells the caller the log carries nothing usable.
+        tail = [ln for ln in lines[-LOG_TAIL_LINES:] if not _NOISE_LINE_RE.search(ln)]
+        text = "\n".join(tail)
     else:
         text = "\n".join(picked)
     if len(text) > LOG_TAIL_CHARS:
@@ -616,8 +626,6 @@ class CIMonitorService:
             if run_id in seen_run_ids:
                 continue
             seen_run_ids.add(run_id)
-            if name:
-                seen_names.add(name)
 
             def _run(rid: str = run_id) -> subprocess.CompletedProcess:
                 return subprocess.run(
@@ -632,10 +640,27 @@ class CIMonitorService:
             except Exception as e:
                 logger.warning("[CIMonitor] Cannot fetch logs for run %s: %s", run_id, e)
                 continue
-            output = (result.stdout or "") + (result.stderr or "")
+            # stdout ONLY: gh writes HTTP-trace / download diagnostics to
+            # stderr ("* Request ..." lines).  Concatenating stderr used to
+            # fill the feedback with pure noise whenever a run's log was
+            # unavailable (empty stdout + trace-only stderr).
+            output = result.stdout or ""
             if not output.strip():
+                logger.warning(
+                    "[CIMonitor] No log output for run %s (expired or unavailable)",
+                    run_id,
+                )
                 continue
             tail = extract_failure_lines(output)
+            if not tail.strip():
+                logger.warning("[CIMonitor] Log extract empty for run %s; skipping", run_id)
+                continue
+            # Mark the check name seen only once a useful chunk is in hand:
+            # when the first run of a duplicated check has no usable log,
+            # the next run with the same name still gets a chance - that is
+            # where the real failure lines live.
+            if name:
+                seen_names.add(name)
             chunks.append(f"### Failure log: {check.get('name', 'unknown')} (run {run_id})\n{tail}")
             if len(chunks) >= LOG_MAX_CHUNKS:
                 break
@@ -841,7 +866,7 @@ class CIMonitorService:
             f"- PR: https://github.com/{target.repo}/pull/{target.pr_number}",
             f"- Head commit: `{head_sha}`",
             f"- Detected at: {_now()}",
-            f"- Failing checks: {', '.join(str(c.get('name') or '?') for c in failed)}",
+            f"- Failing checks: {', '.join(dict.fromkeys(str(c.get('name') or '?') for c in failed))}",
             "",
             "## What to do",
             "",
