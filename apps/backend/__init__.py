@@ -1,5 +1,5 @@
 """
-Magestic AI Backend - Autonomous Coding Framework
+OpenMagic AI Backend - Autonomous Coding Framework
 ==================================================
 
 Multi-agent autonomous coding framework that builds software through
@@ -20,4 +20,4 @@ See README.md for full documentation.
 """
 
 __version__ = "2.7.2"
-__author__ = "Magestic AI Team"
+__author__ = "OpenMagic AI Team"

@@ -1,5 +1,5 @@
 # =============================================================================
-# MagesticAI - Multi-Stage Docker Build
+# OpenMagic AI - Multi-Stage Docker Build
 # =============================================================================
 # Stage 1: Build React frontend
 # Stage 2: Ubuntu runtime with Python backend + built frontend
@@ -70,19 +70,19 @@ RUN wget -qO- https://cli.github.com/packages/githubcli-archive-keyring.gpg \
     && rm -rf /var/lib/apt/lists/*
 
 # Create non-root user with tty group (needed for PTY terminal access)
-RUN useradd -m -s /bin/bash -G tty magesticai
+RUN useradd -m -s /bin/bash -G tty openmagicai
 
-# Project directory (matches the plan: /home/projects/MagesticAI)
-RUN mkdir -p /home/projects/MagesticAI && \
-    chown -R magesticai:magesticai /home/projects
+# Project directory (matches the plan: /home/projects/OpenMagic AI — quote all paths, name has a space)
+RUN mkdir -p "/home/projects/OpenMagic AI" && \
+    chown -R openmagicai:openmagicai /home/projects
 
 # Copy project files
-COPY --chown=magesticai:magesticai . /home/projects/MagesticAI/
+COPY --chown=openmagicai:openmagicai . "/home/projects/OpenMagic AI/"
 
 # Copy built frontend from Stage 1
-COPY --from=frontend-build --chown=magesticai:magesticai \
+COPY --from=frontend-build --chown=openmagicai:openmagicai \
     /build/apps/web-server/static/ \
-    /home/projects/MagesticAI/apps/web-server/static/
+    "/home/projects/OpenMagic AI/apps/web-server/static/"
 
 # Copy Node.js from the frontend build stage so it's available at runtime
 # (needed for npm install -g @anthropic-ai/claude-code)
@@ -91,57 +91,57 @@ COPY --from=frontend-build /usr/local/lib/node_modules/ /usr/local/lib/node_modu
 RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm && \
     ln -s ../lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx
 
-# Copy entrypoint script (runs as root to set up iptables, then drops to magesticai)
+# Copy entrypoint script (runs as root to set up iptables, then drops to openmagicai)
 COPY scripts/docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 RUN chmod +x /usr/local/bin/docker-entrypoint.sh
 
 # Switch to non-root user for remaining setup
-USER magesticai
+USER openmagicai
 
 # Configure npm global installs to go to user-writable directory
 # (non-root user can't write to /usr/local/lib/node_modules)
-RUN mkdir -p /home/magesticai/.npm-global && \
-    npm config set prefix /home/magesticai/.npm-global
+RUN mkdir -p /home/openmagicai/.npm-global && \
+    npm config set prefix /home/openmagicai/.npm-global
 
 # Create single Python venv (both web-server and backend share it,
 # because agent_service.py spawns backend scripts via sys.executable)
-RUN python3 -m venv /home/projects/MagesticAI/.venv
+RUN python3 -m venv "/home/projects/OpenMagic AI/.venv"
 
 # Install both requirements into the same venv
 # (requirements-claude.txt adds the OPTIONAL Claude Agent SDK path;
 # the stack runs OpenAI-first without it)
-RUN /home/projects/MagesticAI/.venv/bin/pip install --no-cache-dir \
-    -r /home/projects/MagesticAI/apps/web-server/requirements.txt \
-    -r /home/projects/MagesticAI/apps/backend/requirements.txt \
-    -r /home/projects/MagesticAI/apps/backend/requirements-claude.txt
+RUN "/home/projects/OpenMagic AI/.venv/bin/pip" install --no-cache-dir \
+    -r "/home/projects/OpenMagic AI/apps/web-server/requirements.txt" \
+    -r "/home/projects/OpenMagic AI/apps/backend/requirements.txt" \
+    -r "/home/projects/OpenMagic AI/apps/backend/requirements-claude.txt"
 
 # Git config (required for worktree operations inside the container)
-RUN git config --global user.name "MagesticAI" && \
-    git config --global user.email "magesticai@container"
+RUN git config --global user.name "OpenMagic AI" && \
+    git config --global user.email "openmagicai@container"
 
 # Create data directory for persistent state
-RUN mkdir -p /home/magesticai/.magestic-ai
+RUN mkdir -p /home/openmagicai/.openmagic-ai
 
 # ---------------------------------------------------------------------------
 # Environment
 # ---------------------------------------------------------------------------
 ENV APP_HOST=0.0.0.0 \
     APP_PORT=3101 \
-    APP_BACKEND_PATH=/home/projects/MagesticAI/apps/backend \
-    APP_PROJECTS_DATA_DIR=/home/magesticai/.magestic-ai \
+    APP_BACKEND_PATH="/home/projects/OpenMagic AI/apps/backend" \
+    APP_PROJECTS_DATA_DIR=/home/openmagicai/.openmagic-ai \
     APP_DEFAULT_SHELL=/bin/bash \
     PYTHONUNBUFFERED=1 \
     # npm global bin + venv Python on PATH
-    PATH="/home/magesticai/.npm-global/bin:/home/projects/MagesticAI/.venv/bin:$PATH"
+    PATH="/home/openmagicai/.npm-global/bin:/home/projects/OpenMagic AI/.venv/bin:$PATH"
 
 EXPOSE 3101
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
     CMD curl -f http://localhost:3101/api/health || exit 1
 
-WORKDIR /home/projects/MagesticAI/apps/web-server
+WORKDIR "/home/projects/OpenMagic AI/apps/web-server"
 
-# Switch back to root for firewall setup; entrypoint drops to magesticai via gosu
+# Switch back to root for firewall setup; entrypoint drops to openmagicai via gosu
 USER root
 
 ENTRYPOINT ["docker-entrypoint.sh"]

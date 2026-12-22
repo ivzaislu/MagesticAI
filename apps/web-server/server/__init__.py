@@ -1,1 +1,1 @@
-# Magestic AI Web Server
+# OpenMagic AI Web Server

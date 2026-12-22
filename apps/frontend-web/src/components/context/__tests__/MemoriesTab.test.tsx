@@ -12,8 +12,8 @@ function createTestMemoryStatus(overrides: Partial<GraphitiMemoryStatus> = {}): 
   return {
     enabled: true,
     available: true,
-    database: 'magestic_ai_memory',
-    dbPath: '~/.magestic-ai/graphs',
+    database: 'openmagic_ai_memory',
+    dbPath: '~/.openmagic-ai/graphs',
     ...overrides
   };
 }

@@ -19,7 +19,7 @@ logger = logging.getLogger(__name__)
 # Singleton provider instances
 _providers: dict[str, ProviderStrategy] = {}
 
-_LLM_ENDPOINTS_DB_PATH = Path.home() / ".magestic-ai" / "data.db"
+_LLM_ENDPOINTS_DB_PATH = Path.home() / ".openmagic-ai" / "data.db"
 
 
 def _load_saved_endpoints() -> list[tuple[str, str, str | None]]:

@@ -64,7 +64,7 @@ def project(tmp_path: Path) -> Path:
 
 @pytest.fixture
 def spec(project: Path) -> Path:
-    d = project / ".magestic-ai" / "specs" / "001-test"
+    d = project / ".openmagic-ai" / "specs" / "001-test"
     d.mkdir(parents=True)
     return d
 
@@ -284,7 +284,7 @@ def test_factory_passes_working_and_spec_dir_for_agentic_openai(monkeypatch, tmp
     monkeypatch.setattr(factory, "get_provider", lambda name, phase, **kw: _FakeProvider(**kw))
 
     project = tmp_path / "proj"
-    spec = project / ".magestic-ai" / "specs" / "001"
+    spec = project / ".openmagic-ai" / "specs" / "001"
     project.mkdir(parents=True)
     spec.mkdir(parents=True)
 

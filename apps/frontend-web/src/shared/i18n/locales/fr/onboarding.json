@@ -1,11 +1,11 @@
 {
   "wizard": {
     "title": "Assistant de configuration",
-    "description": "Configurez votre environnement MagesticAI en quelques étapes simples",
+    "description": "Configurez votre environnement OpenMagic AI en quelques étapes simples",
     "helpText": "Cet assistant vous aidera à configurer votre environnement en quelques étapes. Vous pouvez connecter un serveur compatible OpenAI ou Claude, configurer les fonctionnalités de mémoire et créer votre première tâche."
   },
   "welcome": {
-    "title": "Bienvenue sur MagesticAI",
+    "title": "Bienvenue sur OpenMagic AI",
     "subtitle": "Construisez des logiciels de manière autonome avec des agents IA",
     "getStarted": "Commencer",
     "skip": "Passer la configuration",
@@ -16,7 +16,7 @@
       },
       "specDriven": {
         "title": "Workflow basé sur les specs",
-        "description": "Définissez des tâches avec des spécifications claires et laissez MagesticAI gérer l'implémentation"
+        "description": "Définissez des tâches avec des spécifications claires et laissez OpenMagic AI gérer l'implémentation"
       },
       "memory": {
         "title": "Mémoire & Contexte",
@@ -63,17 +63,17 @@
   },
   "memory": {
     "title": "Mémoire",
-    "description": "La mémoire MagesticAI aide à retenir le contexte entre vos sessions de code"
+    "description": "La mémoire OpenMagic AI aide à retenir le contexte entre vos sessions de code"
   },
   "completion": {
     "title": "Vous êtes prêt !",
-    "subtitle": "MagesticAI est prêt à vous aider à construire des logiciels incroyables",
+    "subtitle": "OpenMagic AI est prêt à vous aider à construire des logiciels incroyables",
     "setupComplete": "Configuration terminée",
     "setupCompleteDescription": "Votre environnement est configuré et prêt. Vous pouvez commencer à créer des tâches immédiatement ou explorer l'application à votre rythme.",
     "whatsNext": "Et maintenant ?",
     "createTask": {
       "title": "Créer une tâche",
-      "description": "Commencez par créer votre première tâche pour voir MagesticAI en action.",
+      "description": "Commencez par créer votre première tâche pour voir OpenMagic AI en action.",
       "action": "Ouvrir le créateur de tâches"
     },
     "customizeSettings": {
@@ -93,7 +93,7 @@
     "title": "Identifiants existants détectés",
     "description": "Nous avons trouvé des identifiants Claude Code existants sur votre système.",
     "found": "Identifiants Claude Code CLI trouvés",
-    "foundDescription": "Un jeton OAuth valide a été trouvé dans ~/.claude/.credentials.json. Souhaitez-vous l'importer dans MagesticAI ?",
+    "foundDescription": "Un jeton OAuth valide a été trouvé dans ~/.claude/.credentials.json. Souhaitez-vous l'importer dans OpenMagic AI ?",
     "importButton": "Oui, importer les identifiants",
     "manualSetup": "Non, configurer manuellement",
     "success": "Identifiants importés avec succès ! Continuation...",
@@ -101,7 +101,7 @@
   },
   "providerChoice": {
     "title": "Choisissez votre fournisseur IA",
-    "subtitle": "Sélectionnez comment vous souhaitez alimenter MagesticAI. Vous pouvez modifier cela plus tard dans les Paramètres.",
+    "subtitle": "Sélectionnez comment vous souhaitez alimenter OpenMagic AI. Vous pouvez modifier cela plus tard dans les Paramètres.",
     "claude": {
       "title": "Claude",
       "description": "Connectez-vous avec votre compte Anthropic ou un token OAuth"
@@ -133,7 +133,7 @@
     "detecting": "Vérification de l'installation de Claude Code...",
     "info": {
       "title": "Qu'est-ce que Claude Code ?",
-      "description": "Claude Code est le CLI officiel d'Anthropic qui alimente les fonctionnalités IA de MagesticAI. Il fournit une authentification sécurisée et un accès direct aux modèles Claude."
+      "description": "Claude Code est le CLI officiel d'Anthropic qui alimente les fonctionnalités IA de OpenMagic AI. Il fournit une authentification sécurisée et un accès direct aux modèles Claude."
     },
     "status": {
       "installed": "Installé",
@@ -160,19 +160,19 @@
   },
   "devtools": {
     "title": "Outils de développement",
-    "description": "Choisissez votre IDE et terminal préférés pour travailler avec les worktrees MagesticAI",
+    "description": "Choisissez votre IDE et terminal préférés pour travailler avec les worktrees OpenMagic AI",
     "detecting": "Détection des outils installés...",
     "detectAgain": "Détecter à nouveau",
     "whyConfigure": "Pourquoi configurer ceci ?",
-    "whyConfigureDescription": "Quand MagesticAI construit des fonctionnalités dans des worktrees isolés, vous pouvez les ouvrir directement dans votre IDE ou terminal préféré pour tester et réviser les changements.",
+    "whyConfigureDescription": "Quand OpenMagic AI construit des fonctionnalités dans des worktrees isolés, vous pouvez les ouvrir directement dans votre IDE ou terminal préféré pour tester et réviser les changements.",
     "ide": {
       "label": "IDE préféré",
-      "description": "MagesticAI ouvrira les worktrees dans cet éditeur",
+      "description": "OpenMagic AI ouvrira les worktrees dans cet éditeur",
       "customPath": "Chemin IDE personnalisé"
     },
     "terminal": {
       "label": "Terminal préféré",
-      "description": "MagesticAI ouvrira les sessions terminal ici",
+      "description": "OpenMagic AI ouvrira les sessions terminal ici",
       "customPath": "Chemin terminal personnalisé"
     },
     "detectedSummary": "Détecté sur votre système :",
@@ -210,7 +210,7 @@
   },
   "claudeOAuthFlow": {
     "title": "S'authentifier avec Claude",
-    "intro": "MagesticAI nécessite une authentification Claude AI pour les fonctionnalités IA comme l'automatisation des tâches et les Insights.",
+    "intro": "OpenMagic AI nécessite une authentification Claude AI pour les fonctionnalités IA comme l'automatisation des tâches et les Insights.",
     "browserHint": "Cela ouvrira une fenêtre du navigateur pour vous authentifier avec votre compte Claude. Vos identifiants sont stockés de manière sécurisée et sont valides 1 an.",
     "authenticatingTitle": "Authentification...",
     "terminalOpened": "Une fenêtre de terminal a été ouverte. Veuillez terminer l'authentification dans votre navigateur.",
@@ -219,11 +219,11 @@
     "step2": "Votre navigateur devrait s'ouvrir pour vous authentifier avec Claude",
     "step3": "Terminez le flux OAuth dans votre navigateur",
     "step4": "Le terminal affichera votre jeton (commence par sk-ant-oat01-...)",
-    "step5": "Magestic AI le détectera et l'enregistrera automatiquement",
+    "step5": "OpenMagic AI le détectera et l'enregistrera automatiquement",
     "successTitle": "Authentification réussie !",
     "connectedAs": "Connecté en tant que {{email}}",
     "credentialsSaved": "Vos identifiants Claude ont été enregistrés",
-    "featuresReady": "Vous pouvez maintenant utiliser toutes les fonctionnalités de MagesticAI",
+    "featuresReady": "Vous pouvez maintenant utiliser toutes les fonctionnalités de OpenMagic AI",
     "failedTitle": "Échec de l'authentification",
     "skip": "Passer pour l'instant"
   },

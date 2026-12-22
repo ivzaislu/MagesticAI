@@ -36,7 +36,7 @@
     "cancel": "Отмена"
   },
   "messages": {
-    "initializeToCreateTasks": "Инициализируйте MagesticAI, чтобы создавать задачи"
+    "initializeToCreateTasks": "Инициализируйте OpenMagic AI, чтобы создавать задачи"
   },
   "claudeCode": {
     "checking": "Проверка Claude Code...",

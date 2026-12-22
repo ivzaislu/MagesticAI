@@ -141,18 +141,18 @@ LANGUAGE_MAP = {
 
 
 def _is_app_internal_path(resolved_path: Path) -> bool:
-    """Block access to the MagesticAI application directory itself.
+    """Block access to the OpenMagic AI application directory itself.
 
-    Exception: .magestic-ai/ subtrees (specs, worktrees) are user data and
-    must stay reachable when the target project IS MagesticAI (dogfooding).
+    Exception: .openmagic-ai/ subtrees (specs, worktrees) are user data and
+    must stay reachable when the target project IS OpenMagic AI (dogfooding).
     """
     settings = get_settings()
-    app_root = Path(settings.BACKEND_PATH).resolve().parent.parent  # MagesticAI root
+    app_root = Path(settings.BACKEND_PATH).resolve().parent.parent  # OpenMagic AI root
     try:
         rel = resolved_path.resolve().relative_to(app_root)
     except ValueError:
         return False
-    if rel.parts and rel.parts[0] == ".magestic-ai":
+    if rel.parts and rel.parts[0] == ".openmagic-ai":
         return False
     return True
 
@@ -227,7 +227,7 @@ class DiscoveredProject(BaseModel):
     has_git: bool = False
     has_package_json: bool = False
     has_requirements: bool = False
-    has_magestic_ai: bool = False
+    has_openmagic_ai: bool = False
     has_claude_md: bool = False
 
 
@@ -270,12 +270,12 @@ async def discover_projects(
                 has_git = (entry / '.git').exists()
                 has_package = (entry / 'package.json').exists()
                 has_requirements = (entry / 'requirements.txt').exists() or (entry / 'pyproject.toml').exists()
-                has_magestic_ai = (entry / '.magestic-ai').exists()
+                has_openmagic_ai = (entry / '.openmagic-ai').exists()
                 has_claude_md = (entry / 'CLAUDE.md').exists()
 
                 # If it looks like a project, add it
                 if has_git or has_package or has_requirements:
-                    # Skip the MagesticAI app itself
+                    # Skip the OpenMagic AI app itself
                     if _is_app_internal_path(entry):
                         continue
                     projects.append(DiscoveredProject(
@@ -284,7 +284,7 @@ async def discover_projects(
                         has_git=has_git,
                         has_package_json=has_package,
                         has_requirements=has_requirements,
-                        has_magestic_ai=has_magestic_ai,
+                        has_openmagic_ai=has_openmagic_ai,
                         has_claude_md=has_claude_md,
                     ))
                 elif current_depth < max_depth:

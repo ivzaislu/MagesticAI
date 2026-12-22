@@ -268,7 +268,7 @@ export interface Task {
   updatedAt: Date;
 }
 
-// Implementation Plan (from magestic-ai)
+// Implementation Plan (from openmagic-ai)
 export interface ImplementationPlan {
   feature?: string;  // Some plans use 'feature', some use 'title'
   title?: string;    // Alternative to 'feature' for task name

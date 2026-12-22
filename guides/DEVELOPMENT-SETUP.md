@@ -1,6 +1,6 @@
-# MagesticAI - Development Setup Guide
+# OpenMagic AI - Development Setup Guide
 
-This guide provides detailed instructions for setting up a development environment to contribute to MagesticAI. It covers all three applications, debugging configurations, hot reload, and IDE recommendations.
+This guide provides detailed instructions for setting up a development environment to contribute to OpenMagic AI. It covers all three applications, debugging configurations, hot reload, and IDE recommendations.
 
 ---
 
@@ -24,7 +24,7 @@ This guide provides detailed instructions for setting up a development environme
 
 ## Overview
 
-MagesticAI consists of three main applications:
+OpenMagic AI consists of three main applications:
 
 | Application | Technology | Port | Purpose |
 |-------------|------------|------|---------|
@@ -421,7 +421,7 @@ The backend can be run directly via CLI for testing:
 # Activate virtual environment
 source .venv/bin/activate
 
-# Run a task (from project root with .magestic-ai directory)
+# Run a task (from project root with .openmagic-ai directory)
 python -m cli.main start-task TASK_ID
 
 # Run specific agent

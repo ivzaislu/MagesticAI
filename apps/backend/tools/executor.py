@@ -525,7 +525,7 @@ class ToolExecutor:
             req = Request(
                 url,
                 headers={
-                    "User-Agent": "Mozilla/5.0 (compatible; MagesticAI/1.0)",
+                    "User-Agent": "Mozilla/5.0 (compatible; OpenMagic AI/1.0)",
                     "Accept": "text/html,application/xhtml+xml,text/plain,*/*;q=0.8",
                 },
             )

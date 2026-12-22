@@ -7,7 +7,7 @@
   "sections": {
     "appearance": {
       "title": "Внешний вид",
-      "description": "Настройте, как выглядит MagesticAI"
+      "description": "Настройте, как выглядит OpenMagic AI"
     },
     "display": {
       "title": "Отображение",
@@ -72,7 +72,7 @@
     },
     "updates": {
       "title": "Обновления",
-      "description": "Обновления MagesticAI"
+      "description": "Обновления OpenMagic AI"
     },
     "notifications": {
       "title": "Уведомления",
@@ -101,7 +101,7 @@
     "otherAgentSettingsDescription": "Дополнительные параметры конфигурации агента",
     "agentFramework": "Фреймворк агента",
     "agentFrameworkDescription": "Фреймворк кодирования, используемый для автономных задач",
-    "agentFrameworkAutoClaude": "MagesticAI",
+    "agentFrameworkAutoClaude": "OpenMagic AI",
     "aiTerminalNaming": "AI-нейминг терминалов",
     "aiTerminalNamingDescription": "Автоматически называть терминалы по командам (использует Haiku)",
     "featureModelSettings": "Настройки моделей функций",
@@ -115,7 +115,7 @@
   },
   "theme": {
     "title": "Внешний вид",
-    "description": "Настройте, как выглядит MagesticAI",
+    "description": "Настройте, как выглядит OpenMagic AI",
     "mode": "Режим",
     "modeDescription": "Выберите между светлой и тёмной темами",
     "light": "Светлая",
@@ -129,14 +129,14 @@
     "detectAgain": "Обнаружить снова",
     "ide": {
       "label": "Предпочитаемая IDE",
-      "description": "MagesticAI будет открывать worktrees в этом редакторе",
+      "description": "OpenMagic AI будет открывать worktrees в этом редакторе",
       "placeholder": "Выберите IDE...",
       "customPath": "Пользовательский путь к IDE",
       "customPathPlaceholder": "/path/to/your/ide"
     },
     "terminal": {
       "label": "Предпочитаемый терминал",
-      "description": "MagesticAI будет открывать здесь сессии терминала",
+      "description": "OpenMagic AI будет открывать здесь сессии терминала",
       "placeholder": "Выберите терминал...",
       "customPath": "Пользовательский путь к терминалу",
       "customPathPlaceholder": "/path/to/your/terminal"
@@ -148,7 +148,7 @@
   },
   "updates": {
     "title": "Обновления",
-    "description": "Управление обновлениями MagesticAI",
+    "description": "Управление обновлениями OpenMagic AI",
     "appUpdateReady": "Обновление приложения готово",
     "newVersion": "Новая версия",
     "released": "Выпущено",
@@ -165,7 +165,7 @@
     "unableToCheck": "Не удалось проверить обновления",
     "checkForUpdates": "Проверить обновления",
     "autoUpdateProjects": "Автообновление проектов",
-    "autoUpdateProjectsDescription": "Автоматически обновлять MagesticAI в проектах при выходе новой версии",
+    "autoUpdateProjectsDescription": "Автоматически обновлять OpenMagic AI в проектах при выходе новой версии",
     "betaUpdates": "Бета-обновления",
     "betaUpdatesDescription": "Получать бета-версии до релиза с новыми функциями (может быть менее стабильно)"
   },
@@ -202,7 +202,7 @@
     "setup": {
       "title": "Как зарегистрировать приложение Microsoft Azure AD",
       "step1": "Перейдите на портал <azureLink>регистрации приложений Azure</azureLink>",
-      "step2": "Нажмите «New registration», введите название (например, «MagesticAI Notifications»), выберите «Accounts in any organizational directory and personal Microsoft accounts», затем нажмите Register",
+      "step2": "Нажмите «New registration», введите название (например, «OpenMagic AI Notifications»), выберите «Accounts in any organizational directory and personal Microsoft accounts», затем нажмите Register",
       "step3": "На странице обзора приложения скопируйте «Application (client) ID» и вставьте его в поле Client ID ниже",
       "step4": "Перейдите в «Certificates & secrets» → «New client secret» → скопируйте Value (не Secret ID) и вставьте в поле Client Secret ниже",
       "step5": "Перейдите в «Authentication» → «Add a platform» → «Web» → укажите redirect URI:",
@@ -431,7 +431,7 @@
     "noProjectSelected": "Проект не выбран",
     "noProjectSelectedDescription": "Выберите проект в выпадающем списке, чтобы просмотреть и настроить MCP-серверы.",
     "projectNotInitialized": "Проект не инициализирован",
-    "projectNotInitializedDescription": "Инициализируйте MagesticAI для этого проекта, чтобы настроить MCP-серверы.",
+    "projectNotInitializedDescription": "Инициализируйте OpenMagic AI для этого проекта, чтобы настроить MCP-серверы.",
     "browserAutomation": "Автоматизация браузера (только для QA-агентов)",
     "alwaysEnabled": "всегда включено",
     "addServer": "Добавить сервер",
@@ -463,7 +463,7 @@
         "description": "Автоматизация веб-браузера для тестирования (headless Chromium)"
       },
       "autoClaude": {
-        "name": "Magestic AI Tools",
+        "name": "OpenMagic AI Tools",
         "description": "Отслеживание прогресса сборки"
       }
     },

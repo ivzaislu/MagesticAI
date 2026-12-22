@@ -54,15 +54,15 @@ import tempfile
 from datetime import datetime
 from pathlib import Path
 
-# Add magestic-ai to path
-magestic_ai_dir = Path(__file__).parent.parent.parent
-sys.path.insert(0, str(magestic_ai_dir))
+# Add openmagic-ai to path
+openmagic_ai_dir = Path(__file__).parent.parent.parent
+sys.path.insert(0, str(openmagic_ai_dir))
 
 # Load .env file
 try:
     from dotenv import load_dotenv
 
-    env_file = magestic_ai_dir / ".env"
+    env_file = openmagic_ai_dir / ".env"
     if env_file.exists():
         load_dotenv(env_file)
         print(f"Loaded .env from {env_file}")

@@ -368,11 +368,11 @@ class WatchTarget:
 
     @property
     def spec_dir(self) -> Path:
-        return self.project_path / ".magestic-ai" / "specs" / self.spec_id
+        return self.project_path / ".openmagic-ai" / "specs" / self.spec_id
 
     @property
     def worktree_dir(self) -> Path:
-        return self.project_path / ".magestic-ai" / "worktrees" / "tasks" / self.spec_id
+        return self.project_path / ".openmagic-ai" / "worktrees" / "tasks" / self.spec_id
 
 
 class CIMonitorService:
@@ -450,7 +450,7 @@ class CIMonitorService:
             if not isinstance(project, dict) or not project.get("path"):
                 continue
             project_path = Path(project["path"])
-            specs_dir = project_path / ".magestic-ai" / "specs"
+            specs_dir = project_path / ".openmagic-ai" / "specs"
             if not specs_dir.exists():
                 continue
             for spec_dir in sorted(specs_dir.iterdir()):
@@ -792,7 +792,7 @@ class CIMonitorService:
         logs = await self._fetch_failed_logs(target, failed)
         feedback = self._build_feedback_md(target, head_sha, failed, logs)
         self._write_text_best_effort(target.spec_dir / FEEDBACK_FILENAME, feedback)
-        worktree_spec = target.worktree_dir / ".magestic-ai" / "specs" / target.spec_id
+        worktree_spec = target.worktree_dir / ".openmagic-ai" / "specs" / target.spec_id
         if worktree_spec.exists():
             self._write_text_best_effort(worktree_spec / FEEDBACK_FILENAME, feedback)
 

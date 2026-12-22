@@ -27,7 +27,7 @@ def _backend_on_path() -> None:
 
 def _resolve_model() -> str:
     """Resolve the LLM model: Settings-UI defaultModel, else phase_config default."""
-    settings_file = Path.home() / ".magestic-ai" / "settings.json"
+    settings_file = Path.home() / ".openmagic-ai" / "settings.json"
     if settings_file.exists():
         try:
             settings = json.loads(settings_file.read_text())
@@ -129,7 +129,7 @@ async def generate_issue_reply(
             kwargs.update(get_provider_extra_kwargs(provider_name, model))
         else:
             # CLI-style providers (claude/codex/gemini) need a working directory
-            # Project root = spec_dir(.magestic-ai/specs/<id>) ^ 3
+            # Project root = spec_dir(.openmagic-ai/specs/<id>) ^ 3
             kwargs["working_dir"] = spec_dir.parent.parent.parent
         provider = get_qa_llm_provider(provider_name, **kwargs)
         logger.info(f"Issue reply generation: provider={provider_name} model={model}")

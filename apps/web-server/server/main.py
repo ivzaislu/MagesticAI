@@ -1,5 +1,5 @@
 """
-Magestic AI Web Server - FastAPI Application.
+OpenMagic AI Web Server - FastAPI Application.
 
 Main entry point for the web server that provides:
 - REST API for project/task management
@@ -59,7 +59,7 @@ async def lifespan(app: FastAPI):
     settings = get_settings()
 
     # Startup
-    logger.info("Starting Magestic AI Web Server...")
+    logger.info("Starting OpenMagic AI Web Server...")
     logger.info(f"Backend path: {settings.BACKEND_PATH}")
     logger.info(f"Projects data dir: {settings.PROJECTS_DATA_DIR}")
 
@@ -95,7 +95,7 @@ async def lifespan(app: FastAPI):
     yield
 
     # Shutdown
-    logger.info("Shutting down Magestic AI Web Server...")
+    logger.info("Shutting down OpenMagic AI Web Server...")
     await ci_monitor.stop()
 
 
@@ -104,8 +104,8 @@ def create_app() -> FastAPI:
     settings = get_settings()
 
     app = FastAPI(
-        title="Magestic AI Web API",
-        description="Web API for Magestic AI autonomous coding framework",
+        title="OpenMagic AI Web API",
+        description="Web API for OpenMagic AI autonomous coding framework",
         version="1.0.0",
         lifespan=lifespan,
         docs_url="/docs" if settings.DEBUG else None,
@@ -192,7 +192,7 @@ def create_app() -> FastAPI:
         @app.get("/")
         async def root():
             return {
-                "message": "Magestic AI Web Server",
+                "message": "OpenMagic AI Web Server",
                 "docs": "/docs",
                 "note": "Frontend not built yet. Run 'npm run build' in apps/frontend-web/",
             }

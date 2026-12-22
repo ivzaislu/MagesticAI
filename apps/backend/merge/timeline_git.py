@@ -191,7 +191,7 @@ class TimelineGitHelper:
 
         worktree_path = (
             self.project_path
-            / ".magestic-ai"
+            / ".openmagic-ai"
             / "worktrees"
             / "tasks"
             / spec_name

@@ -13,7 +13,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from init import init_magestic_ai_dir
+from init import init_openmagic_ai_dir
 from task_logger import update_task_logger_path
 from ui import Icons, highlight, print_status
 
@@ -24,23 +24,23 @@ if TYPE_CHECKING:
 def get_specs_dir(project_dir: Path) -> Path:
     """Get the specs directory path.
 
-    IMPORTANT: Only .magestic-ai/ is considered an "installed" magestic-ai.
-    The magestic-ai/ folder (if it exists) is SOURCE CODE being developed,
-    not an installation. This allows Magestic AI to be used to develop itself.
+    IMPORTANT: Only .openmagic-ai/ is considered an "installed" openmagic-ai.
+    The openmagic-ai/ folder (if it exists) is SOURCE CODE being developed,
+    not an installation. This allows OpenMagic AI to be used to develop itself.
 
-    This function also ensures .magestic-ai is added to .gitignore on first use.
+    This function also ensures .openmagic-ai is added to .gitignore on first use.
 
     Args:
         project_dir: The project root directory
 
     Returns:
-        Path to the specs directory within .magestic-ai/
+        Path to the specs directory within .openmagic-ai/
     """
-    # Initialize .magestic-ai directory and ensure it's in .gitignore
-    init_magestic_ai_dir(project_dir)
+    # Initialize .openmagic-ai directory and ensure it's in .gitignore
+    init_openmagic_ai_dir(project_dir)
 
     # Return the specs directory path
-    return project_dir / ".magestic-ai" / "specs"
+    return project_dir / ".openmagic-ai" / "specs"
 
 
 def cleanup_orphaned_pending_folders(specs_dir: Path) -> None:

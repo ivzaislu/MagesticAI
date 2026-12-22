@@ -1,4 +1,4 @@
-# Ruff configuration for MagesticAI
+# Ruff configuration for OpenMagic AI
 
 [lint]
 # Enable common rule sets

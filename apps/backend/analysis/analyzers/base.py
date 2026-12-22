@@ -37,7 +37,7 @@ SKIP_DIRS = {
     ".turbo",
     ".cache",
     ".worktrees",  # Skip git worktrees directory
-    ".magestic-ai",  # Skip magestic-ai metadata directory
+    ".openmagic-ai",  # Skip openmagic-ai metadata directory
 }
 
 # Common service directory names

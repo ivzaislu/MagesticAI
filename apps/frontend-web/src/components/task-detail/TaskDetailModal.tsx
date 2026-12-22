@@ -760,7 +760,7 @@ function TaskDetailModalContent({ open, task, onOpenChange, onSwitchToTerminals,
                       task={task}
                       worktreeSpecsPath={
                         state.worktreeStatus?.exists && state.worktreeStatus.worktreePath && task.specId
-                          ? `${state.worktreeStatus.worktreePath}/.magestic-ai/specs/${task.specId}`
+                          ? `${state.worktreeStatus.worktreePath}/.openmagic-ai/specs/${task.specId}`
                           : undefined
                       }
                     />

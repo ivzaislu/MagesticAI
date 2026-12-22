@@ -156,9 +156,9 @@ class AppSettings(BaseModel):
     # Paths
     autoBuildPath: str | None = Field(
         None,
-        description="Path to Magestic AI backend (apps/backend directory)",
+        description="Path to OpenMagic AI backend (apps/backend directory)",
     )
-    autoUpdateAutoBuild: bool = Field(True, description="Auto-update Magestic AI source")
+    autoUpdateAutoBuild: bool = Field(True, description="Auto-update OpenMagic AI source")
 
     # Global API keys
     globalClaudeOAuthToken: str | None = Field(None, description="Global Claude OAuth token")
@@ -2106,7 +2106,7 @@ async def discover_api_models(request: TestConnectionRequest):
 # --------------------------------------------------------------------------
 
 class SourceEnvUpdate(BaseModel):
-    """Model for updating Magestic AI source environment configuration."""
+    """Model for updating OpenMagic AI source environment configuration."""
     claudeToken: str | None = Field(None, description="Claude Code OAuth token (CLAUDE_CODE_OAUTH_TOKEN)")
     anthropicBaseUrl: str | None = Field(None, description="Custom Anthropic API endpoint (ANTHROPIC_BASE_URL)")
     graphitiEnabled: bool | None = Field(None, description="Enable Graphiti memory system (GRAPHITI_ENABLED)")
@@ -2124,7 +2124,7 @@ async def get_source_env():
 @router.patch("/source-env")
 async def update_source_env(config: SourceEnvUpdate):
     """
-    Update Magestic AI source environment configuration.
+    Update OpenMagic AI source environment configuration.
 
     Updates the apps/backend/.env file with environment variables for:
     - Claude authentication (CLAUDE_CODE_OAUTH_TOKEN)
@@ -2148,7 +2148,7 @@ async def update_source_env(config: SourceEnvUpdate):
     """
     try:
         settings = get_settings()
-        backend_path = Path(settings.MAGESTIC_AI_BACKEND_PATH)
+        backend_path = Path(settings.BACKEND_PATH)
         env_path = backend_path / ".env"
 
         # Read existing .env or start fresh
@@ -2224,8 +2224,8 @@ async def update_source_env(config: SourceEnvUpdate):
         env_lines = []
 
         # Add header comment
-        env_lines.append("# Magestic AI Environment Configuration")
-        env_lines.append("# Updated via Magestic AI web interface")
+        env_lines.append("# OpenMagic AI Environment Configuration")
+        env_lines.append("# Updated via OpenMagic AI web interface")
         env_lines.append("")
 
         # Write all environment variables
@@ -2336,7 +2336,7 @@ async def check_claude_credentials_exist():
 
 @router.post("/import-claude-credentials")
 async def import_claude_credentials():
-    """Import token from ~/.claude/.credentials.json into MagesticAI profiles."""
+    """Import token from ~/.claude/.credentials.json into OpenMagic AI profiles."""
     from ..paths import get_data_file
 
     cred_path = Path.home() / ".claude" / ".credentials.json"

@@ -1,7 +1,7 @@
 """
 Project management routes.
 
-Handles CRUD operations for projects (git repositories that Magestic AI manages).
+Handles CRUD operations for projects (git repositories that OpenMagic AI manages).
 """
 
 import json
@@ -108,7 +108,7 @@ class Project(ProjectBase):
     name: str = Field(..., description="Display name")
     createdAt: str = Field(..., alias="created_at", description="ISO timestamp when project was added")
     updatedAt: str = Field(..., alias="updated_at", description="ISO timestamp when project was last updated")
-    autoBuildPath: str | None = Field(None, alias="auto_build_path", description="Path to .magestic-ai if initialized")
+    autoBuildPath: str | None = Field(None, alias="auto_build_path", description="Path to .openmagic-ai if initialized")
     settings: ProjectSettings = Field(default_factory=ProjectSettings)
 
 
@@ -139,25 +139,25 @@ def save_projects(projects: dict[str, dict]) -> None:
 
 
 def analyze_project(path: str) -> dict:
-    """Analyze a project directory for git and Magestic AI status."""
+    """Analyze a project directory for git and OpenMagic AI status."""
     project_path = Path(path)
 
     # Check if it's a git repository
     is_git_repo = (project_path / ".git").exists()
 
-    # Check for .magestic-ai directory
-    magestic_ai_dir = project_path / ".magestic-ai"
-    has_magestic_ai = magestic_ai_dir.exists()
+    # Check for .openmagic-ai directory
+    openmagic_ai_dir = project_path / ".openmagic-ai"
+    has_openmagic_ai = openmagic_ai_dir.exists()
 
     # Count specs/tasks
     task_count = 0
-    specs_dir = magestic_ai_dir / "specs"
+    specs_dir = openmagic_ai_dir / "specs"
     if specs_dir.exists():
         task_count = len([d for d in specs_dir.iterdir() if d.is_dir()])
 
     return {
         "is_git_repo": is_git_repo,
-        "has_magestic_ai": has_magestic_ai,
+        "has_openmagic_ai": has_openmagic_ai,
         "task_count": task_count,
     }
 
@@ -166,8 +166,8 @@ def project_to_response(project_id: str, project_data: dict) -> dict:
     """Convert stored project data to response dict matching frontend expectations."""
     analysis = analyze_project(project_data["path"])
 
-    # Convert has_magestic_ai to autoBuildPath (string path or empty string)
-    auto_build_path = ".magestic-ai" if analysis["has_magestic_ai"] else ""
+    # Convert has_openmagic_ai to autoBuildPath (string path or empty string)
+    auto_build_path = ".openmagic-ai" if analysis["has_openmagic_ai"] else ""
 
     # Build settings: start with defaults, then overlay saved settings
     default_settings = {
@@ -230,7 +230,7 @@ class DiscoveredProject(BaseModel):
     has_git: bool = False
     has_package_json: bool = False
     has_requirements: bool = False
-    has_magestic_ai: bool = False
+    has_openmagic_ai: bool = False
     has_claude_md: bool = False
 
 
@@ -243,14 +243,14 @@ class ScanProjectsRequest(BaseModel):
 @router.post("/scan")
 async def scan_for_projects(request: ScanProjectsRequest):
     """
-    Scan filesystem for Magestic AI projects.
+    Scan filesystem for OpenMagic AI projects.
 
     Recursively scans a directory tree to find potential project directories.
     Identifies projects by looking for indicators like:
     - .git directory (version control)
     - package.json (Node.js projects)
     - requirements.txt or pyproject.toml (Python projects)
-    - .magestic-ai directory (Magestic AI initialized projects)
+    - .openmagic-ai directory (OpenMagic AI initialized projects)
     - CLAUDE.md file (Claude project documentation)
 
     Args:
@@ -306,7 +306,7 @@ async def scan_for_projects(request: ScanProjectsRequest):
                         (entry / 'requirements.txt').exists() or
                         (entry / 'pyproject.toml').exists()
                     )
-                    has_magestic_ai = (entry / '.magestic-ai').exists()
+                    has_openmagic_ai = (entry / '.openmagic-ai').exists()
                     has_claude_md = (entry / 'CLAUDE.md').exists()
 
                     # If it looks like a project, add it
@@ -317,7 +317,7 @@ async def scan_for_projects(request: ScanProjectsRequest):
                             has_git=has_git,
                             has_package_json=has_package,
                             has_requirements=has_requirements,
-                            has_magestic_ai=has_magestic_ai,
+                            has_openmagic_ai=has_openmagic_ai,
                             has_claude_md=has_claude_md,
                         ))
                     elif current_depth < request.maxDepth:
@@ -350,7 +350,7 @@ async def scan_for_projects(request: ScanProjectsRequest):
 
 @router.post("", status_code=status.HTTP_201_CREATED)
 async def add_project(project: ProjectCreate):
-    """Add a new project (register a directory as an Magestic AI project).
+    """Add a new project (register a directory as an OpenMagic AI project).
 
     Returns project dict directly (not wrapped) because
     the frontend api-client.ts adds the {success, data} wrapper automatically.
@@ -464,7 +464,7 @@ async def remove_project(project_id: str):
 
 @router.post("/{project_id}/initialize")
 async def initialize_project(project_id: str):
-    """Initialize Magestic AI in a project (create .magestic-ai directory).
+    """Initialize OpenMagic AI in a project (create .openmagic-ai directory).
 
     Returns InitializationResult format expected by frontend.
     """
@@ -479,13 +479,13 @@ async def initialize_project(project_id: str):
     project_path = Path(project_data["path"])
 
     try:
-        # Create .magestic-ai directory structure
-        magestic_ai_dir = project_path / ".magestic-ai"
-        (magestic_ai_dir / "specs").mkdir(parents=True, exist_ok=True)
+        # Create .openmagic-ai directory structure
+        openmagic_ai_dir = project_path / ".openmagic-ai"
+        (openmagic_ai_dir / "specs").mkdir(parents=True, exist_ok=True)
 
         # Update timestamp and autoBuildPath
         project_data["updated_at"] = datetime.now().isoformat()
-        project_data["autoBuildPath"] = ".magestic-ai"
+        project_data["autoBuildPath"] = ".openmagic-ai"
         projects[project_id] = project_data
         save_projects(projects)
 
@@ -497,7 +497,7 @@ async def initialize_project(project_id: str):
 
 @router.get("/{project_id}/version")
 async def check_project_version(project_id: str):
-    """Check Magestic AI version info for a project."""
+    """Check OpenMagic AI version info for a project."""
     projects = load_projects()
     if project_id not in projects:
         raise HTTPException(
@@ -507,12 +507,12 @@ async def check_project_version(project_id: str):
 
     project_data = projects[project_id]
     project_path = Path(project_data["path"])
-    magestic_ai_dir = project_path / ".magestic-ai"
+    openmagic_ai_dir = project_path / ".openmagic-ai"
 
     return {
         "success": True,
         "data": {
-            "isInitialized": magestic_ai_dir.exists(),
+            "isInitialized": openmagic_ai_dir.exists(),
             "updateAvailable": False
         }
     }
@@ -569,7 +569,7 @@ async def update_project_settings(project_id: str, settings: ProjectSettingsUpda
     try:
         project_data = projects[project_id]
         project_path = Path(project_data["path"])
-        env_path = project_path / ".magestic-ai" / ".env"
+        env_path = project_path / ".openmagic-ai" / ".env"
 
         # Read existing .env or start fresh
         existing = {}
@@ -585,7 +585,7 @@ async def update_project_settings(project_id: str, settings: ProjectSettingsUpda
         settings_dict = settings.model_dump(exclude_none=True)
 
         env_mapping = {
-            "model": "MAGESTIC_AI_MODEL",
+            "model": "OPENMAGIC_AI_MODEL",
             "memoryBackend": "MEMORY_BACKEND",
             "graphitiMcpUrl": "GRAPHITI_MCP_URL",
             "mainBranch": "MAIN_BRANCH",
@@ -607,7 +607,7 @@ async def update_project_settings(project_id: str, settings: ProjectSettingsUpda
             if settings_key in settings_dict:
                 existing[env_key] = "true" if settings_dict[settings_key] else "false"
 
-        # Ensure .magestic-ai directory exists
+        # Ensure .openmagic-ai directory exists
         env_path.parent.mkdir(parents=True, exist_ok=True)
 
         # Write back to .env file
@@ -711,7 +711,7 @@ async def list_project_worktrees(project_id: str):
         if current:
             raw_worktrees.append(current)
 
-        # Filter to only magestic-ai spec worktrees and enrich with stats
+        # Filter to only openmagic-ai spec worktrees and enrich with stats
         enriched_worktrees = []
         for wt in raw_worktrees:
             wt_path = wt.get("path", "")
@@ -721,9 +721,9 @@ async def list_project_worktrees(project_id: str):
             if wt.get("bare") or wt_path == str(project_path):
                 continue
 
-            # Extract spec name from path (e.g., .magestic-ai/worktrees/tasks/001-feature)
-            # Pattern: magestic-ai worktrees are in .magestic-ai/worktrees/tasks/{spec-name}
-            spec_match = re.search(r'/\.magestic-ai/worktrees/tasks/([^/]+)$', wt_path)
+            # Extract spec name from path (e.g., .openmagic-ai/worktrees/tasks/001-feature)
+            # Pattern: openmagic-ai worktrees are in .openmagic-ai/worktrees/tasks/{spec-name}
+            spec_match = re.search(r'/\.openmagic-ai/worktrees/tasks/([^/]+)$', wt_path)
             if not spec_match:
                 continue
 
@@ -863,8 +863,8 @@ async def create_project_task(project_id: str, task_data: TaskCreateRequest):
     # Use the create_task logic
     project_path = Path(projects[project_id]["path"])
 
-    # Ensure .magestic-ai/specs exists
-    specs_dir = project_path / ".magestic-ai" / "specs"
+    # Ensure .openmagic-ai/specs exists
+    specs_dir = project_path / ".openmagic-ai" / "specs"
     specs_dir.mkdir(parents=True, exist_ok=True)
 
     # Generate spec ID and create directory
@@ -885,7 +885,7 @@ async def create_project_task(project_id: str, task_data: TaskCreateRequest):
 
 ## Notes
 
-Created via Magestic AI Web UI
+Created via OpenMagic AI Web UI
 """
     (spec_dir / "spec.md").write_text(spec_content)
 
@@ -982,7 +982,7 @@ async def archive_tasks(project_id: str, request: ArchiveTasksRequest):
         )
 
     project_path = Path(projects[project_id]["path"])
-    specs_dir = project_path / ".magestic-ai" / "specs"
+    specs_dir = project_path / ".openmagic-ai" / "specs"
 
     archived_count = 0
     errors = []
@@ -1045,7 +1045,7 @@ async def unarchive_tasks(project_id: str, request: UnarchiveTasksRequest):
         )
 
     project_path = Path(projects[project_id]["path"])
-    specs_dir = project_path / ".magestic-ai" / "specs"
+    specs_dir = project_path / ".openmagic-ai" / "specs"
 
     unarchived_count = 0
     errors = []

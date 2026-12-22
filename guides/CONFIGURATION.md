@@ -1,6 +1,6 @@
-# MagesticAI - Configuration Guide
+# OpenMagic AI - Configuration Guide
 
-This comprehensive guide covers all environment variables, configuration files, and customization options for MagesticAI. It includes settings for development, production, and enterprise deployments.
+This comprehensive guide covers all environment variables, configuration files, and customization options for OpenMagic AI. It includes settings for development, production, and enterprise deployments.
 
 ---
 
@@ -23,7 +23,7 @@ This comprehensive guide covers all environment variables, configuration files, 
 
 ## Configuration Overview
 
-MagesticAI uses a layered configuration system:
+OpenMagic AI uses a layered configuration system:
 
 ```
 Configuration Hierarchy
@@ -31,9 +31,9 @@ Configuration Hierarchy
 │   ├── apps/backend/.env         # AI agent configuration
 │   └── apps/web-server/.env      # API server configuration
 ├── Application Settings
-│   └── ~/.magestic-ai/settings.json
+│   └── ~/.openmagic-ai/settings.json
 ├── Project-Level Settings
-│   └── .magestic-ai/ (per project)
+│   └── .openmagic-ai/ (per project)
 └── Runtime Settings
     └── Web UI Settings Panel
 ```
@@ -52,12 +52,12 @@ Configuration Hierarchy
 
 | File | Location | Purpose |
 |------|----------|---------|
-| **API Token** | `~/.magestic-ai/.token` | Authentication token for API access |
-| **Settings** | `~/.magestic-ai/settings.json` | Application preferences |
-| **SSL Certificates** | `~/.magestic-ai/ssl/` | HTTPS certificates (when enabled) |
-| **Claude Profiles** | `~/.magestic-ai/claude-profiles.json` | Saved Claude profiles |
-| **Tab State** | `~/.magestic-ai/tab-state.json` | UI state persistence |
-| **Memory Database** | `~/.magestic-ai/memories/` | Graphiti memory storage |
+| **API Token** | `~/.openmagic-ai/.token` | Authentication token for API access |
+| **Settings** | `~/.openmagic-ai/settings.json` | Application preferences |
+| **SSL Certificates** | `~/.openmagic-ai/ssl/` | HTTPS certificates (when enabled) |
+| **Claude Profiles** | `~/.openmagic-ai/claude-profiles.json` | Saved Claude profiles |
+| **Tab State** | `~/.openmagic-ai/tab-state.json` | UI state persistence |
+| **Memory Database** | `~/.openmagic-ai/memories/` | Graphiti memory storage |
 
 ### Application Files
 
@@ -71,11 +71,11 @@ Configuration Hierarchy
 
 | File | Location | Purpose |
 |------|----------|---------|
-| **Specs** | `.magestic-ai/specs/` | Task specifications |
-| **Worktrees** | `.magestic-ai/worktrees/` | Isolated task branches |
-| **Project Index** | `.magestic-ai/project_index.json` | Codebase indexing data |
-| **Roadmap** | `.magestic-ai/roadmap/` | Generated roadmaps |
-| **Ideation** | `.magestic-ai/ideation/` | Feature ideas |
+| **Specs** | `.openmagic-ai/specs/` | Task specifications |
+| **Worktrees** | `.openmagic-ai/worktrees/` | Isolated task branches |
+| **Project Index** | `.openmagic-ai/project_index.json` | Codebase indexing data |
+| **Roadmap** | `.openmagic-ai/roadmap/` | Generated roadmaps |
+| **Ideation** | `.openmagic-ai/ideation/` | Feature ideas |
 
 ---
 
@@ -188,7 +188,7 @@ DEBUG=true
 DEBUG_LEVEL=1
 
 # Log to file instead of stdout
-DEBUG_LOG_FILE=magestic-ai/debug.log
+DEBUG_LOG_FILE=openmagic-ai/debug.log
 ```
 
 ### UI Settings
@@ -244,7 +244,7 @@ APP_DEBUG=true
 # APP_API_TOKEN=your-secure-token-here
 ```
 
-The API token is automatically generated on first run and saved to `~/.magestic-ai/.token`.
+The API token is automatically generated on first run and saved to `~/.openmagic-ai/.token`.
 
 ### SSL/HTTPS Configuration
 
@@ -316,7 +316,7 @@ APP_PROJECTS_DATA_DIR=/path/to/data/directory
 
 ## Application Settings (settings.json)
 
-Application settings are stored in `~/.magestic-ai/settings.json` and can be modified through the Settings panel in the web UI.
+Application settings are stored in `~/.openmagic-ai/settings.json` and can be modified through the Settings panel in the web UI.
 
 ### General Settings
 
@@ -397,11 +397,11 @@ GRAPHITI_ENABLED=true
 ### Database Settings
 
 ```bash
-# Database name (default: magestic_ai_memory)
-GRAPHITI_DATABASE=magestic_ai_memory
+# Database name (default: openmagic_ai_memory)
+GRAPHITI_DATABASE=openmagic_ai_memory
 
-# Storage path (default: ~/.magestic-ai/memories)
-GRAPHITI_DB_PATH=~/.magestic-ai/memories
+# Storage path (default: ~/.openmagic-ai/memories)
+GRAPHITI_DB_PATH=~/.openmagic-ai/memories
 ```
 
 ### Provider Selection
@@ -551,11 +551,11 @@ All sensitive configuration files are automatically set to secure permissions:
 
 | File | Permissions | Purpose |
 |------|-------------|---------|
-| `~/.magestic-ai/.token` | `0o600` | API authentication token |
-| `~/.magestic-ai/claude-profiles.json` | `0o600` | OAuth tokens |
-| `~/.magestic-ai/api-profiles.json` | `0o600` | API keys |
+| `~/.openmagic-ai/.token` | `0o600` | API authentication token |
+| `~/.openmagic-ai/claude-profiles.json` | `0o600` | OAuth tokens |
+| `~/.openmagic-ai/api-profiles.json` | `0o600` | API keys |
 | `apps/backend/.env` | `0o600` | Environment secrets |
-| `~/.magestic-ai/ssl/*.pem` | `0o600` | SSL certificates |
+| `~/.openmagic-ai/ssl/*.pem` | `0o600` | SSL certificates |
 
 ### API Token Security
 
@@ -787,8 +787,8 @@ Available models:
 | `DEBUG_LOG_FILE` | No | - | Log file path |
 | `ENABLE_FANCY_UI` | No | `true` | Terminal UI enhancements |
 | `GRAPHITI_ENABLED` | No | `true` | Enable memory system |
-| `GRAPHITI_DATABASE` | No | `magestic_ai_memory` | Database name |
-| `GRAPHITI_DB_PATH` | No | `~/.magestic-ai/memories` | Storage path |
+| `GRAPHITI_DATABASE` | No | `openmagic_ai_memory` | Database name |
+| `GRAPHITI_DB_PATH` | No | `~/.openmagic-ai/memories` | Storage path |
 | `GRAPHITI_LLM_PROVIDER` | No | `openai` | LLM provider |
 | `GRAPHITI_EMBEDDER_PROVIDER` | No | `openai` | Embedding provider |
 | `LINEAR_API_KEY` | No | - | Linear integration |
@@ -814,7 +814,7 @@ Available models:
 | `APP_MAX_TERMINALS` | No | `20` | Max terminals |
 | `APP_MAX_CONCURRENT_TASKS` | No | `5` | Max concurrent tasks |
 | `APP_BACKEND_PATH` | No | Auto-detect | Backend path |
-| `APP_PROJECTS_DATA_DIR` | No | `~/.magestic-ai` | Data directory |
+| `APP_PROJECTS_DATA_DIR` | No | `~/.openmagic-ai` | Data directory |
 
 ---
 
@@ -834,4 +834,4 @@ Available models:
 
 ---
 
-**MagesticAI** - Comprehensive configuration for every deployment scenario!
+**OpenMagic AI** - Comprehensive configuration for every deployment scenario!

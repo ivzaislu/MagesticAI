@@ -6,9 +6,9 @@ CLI interface for the FileTimelineTracker service.
 Used by git hooks and manual operations.
 
 Usage:
-    python -m magestic_ai.merge.tracker_cli notify-commit <hash>
-    python -m magestic_ai.merge.tracker_cli show-timeline <file_path>
-    python -m magestic_ai.merge.tracker_cli show-drift <task_id>
+    python -m openmagic_ai.merge.tracker_cli notify-commit <hash>
+    python -m openmagic_ai.merge.tracker_cli show-timeline <file_path>
+    python -m openmagic_ai.merge.tracker_cli show-drift <task_id>
 """
 
 import argparse
@@ -19,12 +19,12 @@ from .file_timeline import FileTimelineTracker
 
 
 def find_project_root() -> Path:
-    """Find the project root by looking for .magestic-ai or .git directory."""
+    """Find the project root by looking for .openmagic-ai or .git directory."""
     current = Path.cwd()
 
-    # Walk up until we find .magestic-ai or .git
+    # Walk up until we find .openmagic-ai or .git
     while current != current.parent:
-        if (current / ".magestic-ai").exists() or (current / ".git").exists():
+        if (current / ".openmagic-ai").exists() or (current / ".git").exists():
             return current
         current = current.parent
 

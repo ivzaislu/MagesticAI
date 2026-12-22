@@ -1,8 +1,8 @@
-# Magestic AI Web UI Implementation Plan
+# OpenMagic AI Web UI Implementation Plan
 
 ## Overview
 
-Convert Magestic AI from Electron desktop app to full web UI with feature parity, Monaco editor integration, and remote access capability.
+Convert OpenMagic AI from Electron desktop app to full web UI with feature parity, Monaco editor integration, and remote access capability.
 
 **User Requirements:**
 - Full Web Replacement (no Electron)
@@ -46,7 +46,7 @@ Convert Magestic AI from Electron desktop app to full web UI with feature parity
 ## Project Structure (New)
 
 ```
-MagesticAI/
+OpenMagic AI/
 ├── apps/
 │   ├── backend/              # UNCHANGED - existing Python CLI
 │   ├── frontend/             # DEPRECATED - keep for reference only
@@ -438,7 +438,7 @@ async def terminal_ws(websocket, id):
 
 **Frontend:**
 ```typescript
-const token = localStorage.getItem('magestic-ai-token');
+const token = localStorage.getItem('openmagic-ai-token');
 const headers = { Authorization: `Bearer ${token}` };
 ```
 

@@ -338,7 +338,7 @@ def test_append_ci_subtask_description_forbids_network_log_fetch():
 
 
 def _make_spec(project: Path, spec_id: str, metadata: dict, plan_status: str | None) -> None:
-    spec_dir = project / ".magestic-ai" / "specs" / spec_id
+    spec_dir = project / ".openmagic-ai" / "specs" / spec_id
     spec_dir.mkdir(parents=True)
     (spec_dir / "requirements.json").write_text(json.dumps({"metadata": metadata}))
     if plan_status is not None:
@@ -364,8 +364,8 @@ def test_discover_finds_finished_task_with_pr(monkeypatch, tmp_path):
     assert t.task_id == "pid1:005-x"
     assert t.pr_number == 6
     assert t.repo == "o/r"
-    assert t.spec_dir == project / ".magestic-ai" / "specs" / "005-x"
-    assert t.worktree_dir == project / ".magestic-ai" / "worktrees" / "tasks" / "005-x"
+    assert t.spec_dir == project / ".openmagic-ai" / "specs" / "005-x"
+    assert t.worktree_dir == project / ".openmagic-ai" / "worktrees" / "tasks" / "005-x"
 
 
 def test_discover_ignores_running_task_and_missing_pr(monkeypatch, tmp_path):
@@ -401,7 +401,7 @@ def test_discover_all_finished_statuses_counted(monkeypatch, tmp_path):
 
 def test_build_target_requires_matching_pr_url(monkeypatch, tmp_path):
     project = tmp_path / "proj"
-    spec_dir = project / ".magestic-ai" / "specs" / "bad"
+    spec_dir = project / ".openmagic-ai" / "specs" / "bad"
     spec_dir.mkdir(parents=True)
     (spec_dir / "requirements.json").write_text(
         json.dumps({"metadata": {"githubPrNumber": 6, "githubPrUrl": "not-a-url"}})

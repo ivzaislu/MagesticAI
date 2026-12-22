@@ -44,7 +44,7 @@ def load_task_specs(project_path: Path, task_ids: list[str]) -> list[dict[str, A
         List of task data dictionaries
     """
     tasks = []
-    specs_dir = project_path / ".magestic-ai" / "specs"
+    specs_dir = project_path / ".openmagic-ai" / "specs"
 
     if not specs_dir.exists():
         logger.warning(f"Specs directory not found: {specs_dir}")
@@ -472,11 +472,11 @@ def generate_changelog(
         import json
         import asyncio
 
-        # Resolve the model from web-server settings (~/.magestic-ai/settings.json).
+        # Resolve the model from web-server settings (~/.openmagic-ai/settings.json).
         # Preferred: the unified defaultModel string ("openai:...", "ollama:...",
         # "claude-...") which the factory routes and configures automatically.
         # Legacy fallback: llmProvider + per-provider model keys.
-        settings_file = Path.home() / ".magestic-ai" / "settings.json"
+        settings_file = Path.home() / ".openmagic-ai" / "settings.json"
         settings: dict = {}
         if settings_file.exists():
             with open(settings_file) as f:
@@ -550,7 +550,7 @@ def generate_changelog(
     emit_phase(5, "FORMATTING")
 
     # Save to file
-    changelog_dir = project_path / ".magestic-ai" / "changelog"
+    changelog_dir = project_path / ".openmagic-ai" / "changelog"
     changelog_dir.mkdir(parents=True, exist_ok=True)
 
     output_file = changelog_dir / "generated.md"

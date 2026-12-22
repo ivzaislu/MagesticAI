@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Magestic AI Framework
+OpenMagic AI Framework
 =====================
 
 A multi-session autonomous coding framework for building features and applications.
@@ -13,14 +13,14 @@ Key Features:
 - GitHub integration
 
 Usage:
-    python magestic-ai/run.py --spec 001-initial-app
-    python magestic-ai/run.py --spec 001
-    python magestic-ai/run.py --list
+    python openmagic-ai/run.py --spec 001-initial-app
+    python openmagic-ai/run.py --spec 001
+    python openmagic-ai/run.py --list
 
     # Workspace management
-    python magestic-ai/run.py --spec 001 --merge     # Add completed build to project
-    python magestic-ai/run.py --spec 001 --review    # See what was built
-    python magestic-ai/run.py --spec 001 --discard   # Delete build (requires confirmation)
+    python openmagic-ai/run.py --spec 001 --merge     # Add completed build to project
+    python openmagic-ai/run.py --spec 001 --review    # See what was built
+    python openmagic-ai/run.py --spec 001 --discard   # Delete build (requires confirmation)
 
 Prerequisites:
     - CLAUDE_CODE_OAUTH_TOKEN environment variable set (run: claude setup-token)
@@ -33,7 +33,7 @@ import sys
 # Python version check - must be before any imports using 3.10+ syntax
 if sys.version_info < (3, 10):  # noqa: UP036
     sys.exit(
-        f"Error: Magestic AI requires Python 3.10 or higher.\n"
+        f"Error: OpenMagic AI requires Python 3.10 or higher.\n"
         f"You are running Python {sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro}\n"
         f"\n"
         f"Please upgrade Python: https://www.python.org/downloads/"

@@ -1,7 +1,7 @@
 """Tests for Graphiti memory integration."""
 import os
 
-# Add magestic-ai to path
+# Add openmagic-ai to path
 import sys
 from pathlib import Path
 from unittest.mock import MagicMock, patch
@@ -78,8 +78,8 @@ class TestGraphitiConfig:
         with patch.dict(os.environ, {}, clear=True):
             config = GraphitiConfig.from_env()
             assert config.enabled is False
-            assert config.database == "magestic_ai_memory"
-            assert "magestic-ai" in config.db_path.lower()  # Default path in ~/.magestic-ai/
+            assert config.database == "openmagic_ai_memory"
+            assert "openmagic-ai" in config.db_path.lower()  # Default path in ~/.openmagic-ai/
 
     def test_from_env_custom_values(self):
         """Config reads custom environment values."""

@@ -8,19 +8,19 @@ Analyzes project structure, understands target audience, and generates
 a strategic feature roadmap.
 
 Usage:
-    python magestic-ai/roadmap_runner.py --project /path/to/project
-    python magestic-ai/roadmap_runner.py --project /path/to/project --refresh
-    python magestic-ai/roadmap_runner.py --project /path/to/project --output roadmap.json
+    python openmagic-ai/roadmap_runner.py --project /path/to/project
+    python openmagic-ai/roadmap_runner.py --project /path/to/project --refresh
+    python openmagic-ai/roadmap_runner.py --project /path/to/project --output roadmap.json
 """
 
 import asyncio
 import sys
 from pathlib import Path
 
-# Add magestic-ai to path
+# Add openmagic-ai to path
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-# Load .env file from magestic-ai/ directory
+# Load .env file from openmagic-ai/ directory
 from dotenv import load_dotenv
 
 env_file = Path(__file__).parent.parent / ".env"
@@ -50,7 +50,7 @@ def main():
     parser.add_argument(
         "--output",
         type=Path,
-        help="Output directory for roadmap files (default: project/magestic-ai/roadmap)",
+        help="Output directory for roadmap files (default: project/openmagic-ai/roadmap)",
     )
     parser.add_argument(
         "--model",

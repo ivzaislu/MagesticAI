@@ -1,11 +1,11 @@
 {
   "wizard": {
     "title": "Setup Wizard",
-    "description": "Configure your MagesticAI environment in a few simple steps",
+    "description": "Configure your OpenMagic AI environment in a few simple steps",
     "helpText": "This wizard will help you set up your environment in just a few steps. You can connect an OpenAI-compatible server or Claude, set up memory features, and create your first task."
   },
   "welcome": {
-    "title": "Welcome to MagesticAI",
+    "title": "Welcome to OpenMagic AI",
     "subtitle": "Build software autonomously with AI-powered agents",
     "getStarted": "Get Started",
     "skip": "Skip Setup",
@@ -16,7 +16,7 @@
       },
       "specDriven": {
         "title": "Spec-Driven Workflow",
-        "description": "Define tasks with clear specifications and let MagesticAI handle the implementation"
+        "description": "Define tasks with clear specifications and let OpenMagic AI handle the implementation"
       },
       "memory": {
         "title": "Memory & Context",
@@ -63,17 +63,17 @@
   },
   "memory": {
     "title": "Memory",
-    "description": "MagesticAI Memory helps remember context across your coding sessions"
+    "description": "OpenMagic AI Memory helps remember context across your coding sessions"
   },
   "completion": {
     "title": "You're All Set!",
-    "subtitle": "MagesticAI is ready to help you build amazing software",
+    "subtitle": "OpenMagic AI is ready to help you build amazing software",
     "setupComplete": "Setup Complete",
     "setupCompleteDescription": "Your environment is configured and ready. You can start creating tasks immediately or explore the application at your own pace.",
     "whatsNext": "What's Next?",
     "createTask": {
       "title": "Create a Task",
-      "description": "Start by creating your first task to see MagesticAI in action.",
+      "description": "Start by creating your first task to see OpenMagic AI in action.",
       "action": "Open Task Creator"
     },
     "customizeSettings": {
@@ -93,7 +93,7 @@
     "title": "Existing Credentials Detected",
     "description": "We found existing Claude Code credentials on your system.",
     "found": "Claude Code CLI credentials found",
-    "foundDescription": "A valid OAuth token was found in ~/.claude/.credentials.json. Would you like to import it into MagesticAI?",
+    "foundDescription": "A valid OAuth token was found in ~/.claude/.credentials.json. Would you like to import it into OpenMagic AI?",
     "importButton": "Yes, Import Credentials",
     "manualSetup": "No, Set Up Manually",
     "success": "Credentials imported successfully! Continuing...",
@@ -101,7 +101,7 @@
   },
   "providerChoice": {
     "title": "Choose Your AI Provider",
-    "subtitle": "Select how you want to power MagesticAI. You can change this later in Settings.",
+    "subtitle": "Select how you want to power OpenMagic AI. You can change this later in Settings.",
     "claude": {
       "title": "Claude",
       "description": "Sign in with your Anthropic account or OAuth token"
@@ -133,7 +133,7 @@
     "detecting": "Checking Claude Code installation...",
     "info": {
       "title": "What is Claude Code?",
-      "description": "Claude Code is Anthropic's official CLI that powers MagesticAI's AI features. It provides secure authentication and direct access to Claude models."
+      "description": "Claude Code is Anthropic's official CLI that powers OpenMagic AI's AI features. It provides secure authentication and direct access to Claude models."
     },
     "status": {
       "installed": "Installed",
@@ -160,19 +160,19 @@
   },
   "devtools": {
     "title": "Developer Tools",
-    "description": "Choose your preferred IDE and terminal for working with MagesticAI worktrees",
+    "description": "Choose your preferred IDE and terminal for working with OpenMagic AI worktrees",
     "detecting": "Detecting installed tools...",
     "detectAgain": "Detect Again",
     "whyConfigure": "Why configure these?",
-    "whyConfigureDescription": "When MagesticAI builds features in isolated worktrees, you can open them directly in your preferred IDE or terminal to test and review changes.",
+    "whyConfigureDescription": "When OpenMagic AI builds features in isolated worktrees, you can open them directly in your preferred IDE or terminal to test and review changes.",
     "ide": {
       "label": "Preferred IDE",
-      "description": "MagesticAI will open worktrees in this editor",
+      "description": "OpenMagic AI will open worktrees in this editor",
       "customPath": "Custom IDE Path"
     },
     "terminal": {
       "label": "Preferred Terminal",
-      "description": "MagesticAI will open terminal sessions here",
+      "description": "OpenMagic AI will open terminal sessions here",
       "customPath": "Custom Terminal Path"
     },
     "detectedSummary": "Detected on your system:",
@@ -210,7 +210,7 @@
   },
   "claudeOAuthFlow": {
     "title": "Authenticate with Claude",
-    "intro": "MagesticAI requires Claude AI authentication for AI-powered features like Task automation and Insights.",
+    "intro": "OpenMagic AI requires Claude AI authentication for AI-powered features like Task automation and Insights.",
     "browserHint": "This will open a browser window to authenticate with your Claude account. Your credentials are stored securely and are valid for 1 year.",
     "authenticatingTitle": "Authenticating...",
     "terminalOpened": "A terminal window has opened. Please complete the authentication in your browser.",
@@ -219,11 +219,11 @@
     "step2": "Your browser should open to authenticate with Claude",
     "step3": "Complete the OAuth flow in your browser",
     "step4": "The terminal will display your token (starts with sk-ant-oat01-...)",
-    "step5": "Magestic AI will automatically detect and save it",
+    "step5": "OpenMagic AI will automatically detect and save it",
     "successTitle": "Successfully Authenticated!",
     "connectedAs": "Connected as {{email}}",
     "credentialsSaved": "Your Claude credentials have been saved",
-    "featuresReady": "You can now use all MagesticAI features",
+    "featuresReady": "You can now use all OpenMagic AI features",
     "failedTitle": "Authentication Failed",
     "skip": "Skip for now"
   },

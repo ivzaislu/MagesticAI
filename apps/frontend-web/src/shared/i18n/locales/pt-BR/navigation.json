@@ -28,7 +28,7 @@
     "help": "Ajuda e Feedback"
   },
   "messages": {
-    "initializeToCreateTasks": "Inicialize o MagesticAI para criar tarefas"
+    "initializeToCreateTasks": "Inicialize o OpenMagic AI para criar tarefas"
   },
   "claudeCode": {
     "checking": "Verificando Claude Code...",

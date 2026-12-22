@@ -1,7 +1,7 @@
 {
-  "name": "magestic-ai",
+  "name": "openmagic-ai",
   "version": "2.0.0",
-  "description": "MagesticAI - Web-based AI task management and agent orchestration platform powered by Claude AI",
+  "description": "OpenMagic AI - Web-based AI task management and agent orchestration platform powered by Claude AI",
   "license": "AGPL-3.0",
   "author": "DataSeek Team",
   "workspaces": [
@@ -32,7 +32,7 @@
   },
   "keywords": [
     "ai",
-    "magestic-ai",
+    "openmagic-ai",
     "task-management",
     "agent-orchestration",
     "web-ui",
