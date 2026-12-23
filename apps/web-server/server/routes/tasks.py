@@ -262,7 +262,7 @@ def get_next_spec_id(project_path: Path, title: str) -> str:
 
     # Persist the new counter
     specs_dir.mkdir(parents=True, exist_ok=True)
-    counter_file.write_text(str(next_num))
+    counter_file.write_text(str(next_num), encoding="utf-8")
 
     # Generate slug from title
     slug = re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")[:30]
@@ -337,7 +337,7 @@ def sync_worktree_to_main_spec(project_path: Path, spec_id: str) -> bool:
                 f"[WorktreeSync] Syncing plan for {spec_id}: "
                 f"worktree has {worktree_completed} completed vs main {main_completed}"
             )
-            main_plan_file.write_text(json.dumps(worktree_plan, indent=2))
+            main_plan_file.write_text(json.dumps(worktree_plan, indent=2), encoding="utf-8")
             return True
 
         return False
@@ -1032,7 +1032,7 @@ async def create_task(task: TaskCreate):
 
 Created via OpenMagic AI Web UI
 """
-    (spec_dir / "spec.md").write_text(spec_content)
+    (spec_dir / "spec.md").write_text(spec_content, encoding="utf-8")
 
     # Create requirements.json with metadata
     requirements: dict = {
@@ -1052,9 +1052,9 @@ Created via OpenMagic AI Web UI
             model_fields = ["model", "thinkingLevel", "isAutoProfile", "phaseModels", "phaseThinking", "mode", "selectedSkills"]
             task_metadata = {field: metadata_dict[field] for field in model_fields if field in metadata_dict}
             if task_metadata:
-                (spec_dir / "task_metadata.json").write_text(json.dumps(task_metadata, indent=2))
+                (spec_dir / "task_metadata.json").write_text(json.dumps(task_metadata, indent=2), encoding="utf-8")
 
-    (spec_dir / "requirements.json").write_text(json.dumps(requirements, indent=2))
+    (spec_dir / "requirements.json").write_text(json.dumps(requirements, indent=2), encoding="utf-8")
 
     return spec_to_task(task.project_id, spec_dir)
 
@@ -1133,7 +1133,7 @@ async def submit_clarification_answers(task_id: str, request: ClarificationAnswe
     if req_file.exists():
         requirements = json.loads(req_file.read_text(encoding="utf-8"))
         requirements["description"] = requirements.get("description", "") + appendix
-        req_file.write_text(json.dumps(requirements, indent=2))
+        req_file.write_text(json.dumps(requirements, indent=2), encoding="utf-8")
 
     # Append to spec.md
     spec_file = spec_dir / "spec.md"
@@ -1144,7 +1144,7 @@ async def submit_clarification_answers(task_id: str, request: ClarificationAnswe
             content = content.replace("\n## Notes\n", f"{appendix}\n## Notes\n")
         else:
             content += appendix
-        spec_file.write_text(content)
+        spec_file.write_text(content, encoding="utf-8")
 
     return spec_to_task(project_id, spec_dir)
 
@@ -1197,7 +1197,7 @@ async def update_task_status(task_id: str, update: TaskStatusUpdate):
             )
 
     plan["status"] = update.status
-    plan_file.write_text(json.dumps(plan, indent=2))
+    plan_file.write_text(json.dumps(plan, indent=2), encoding="utf-8")
 
     # NOTE: linked GitHub issues are NOT auto-closed here anymore.
     # Closing happens in the Ship flow (POST /api/tasks/{id}/ship), which
@@ -1258,7 +1258,7 @@ async def update_task(task_id: str, update: TaskUpdate):
                 sections[1] = update.description
                 current_content = '\n\n'.join(sections)
 
-        spec_file.write_text(current_content)
+        spec_file.write_text(current_content, encoding="utf-8")
 
     # Update status in implementation_plan.json
     if update.status:
@@ -1275,7 +1275,7 @@ async def update_task(task_id: str, update: TaskUpdate):
                 )
 
         plan["status"] = update.status
-        plan_file.write_text(json.dumps(plan, indent=2))
+        plan_file.write_text(json.dumps(plan, indent=2), encoding="utf-8")
 
     # Update requirements.json with title, description, and metadata
     requirements_file = spec_dir / "requirements.json"
@@ -1330,12 +1330,12 @@ async def update_task(task_id: str, update: TaskUpdate):
                         task_metadata[field] = metadata_dict[field]
 
             if task_metadata:
-                task_metadata_file.write_text(json.dumps(task_metadata, indent=2))
+                task_metadata_file.write_text(json.dumps(task_metadata, indent=2), encoding="utf-8")
             elif task_metadata_file.exists():
                 # If all model fields were cleared, remove the file
                 task_metadata_file.unlink()
 
-        requirements_file.write_text(json.dumps(requirements, indent=2))
+        requirements_file.write_text(json.dumps(requirements, indent=2), encoding="utf-8")
 
     return spec_to_task(project_id, spec_dir)
 
@@ -1438,7 +1438,7 @@ async def approve_plan(task_id: str, request: ApprovePlanRequest = ApprovePlanRe
             plan["planStatus"] = "in_progress"
             plan.pop("reviewReason", None)
 
-            plan_file.write_text(json.dumps(plan, indent=2))
+            plan_file.write_text(json.dumps(plan, indent=2), encoding="utf-8")
             plan_updated = True
             logger.info(f"[ApprovePlan] Updated plan file - status: in_progress, planStatus: in_progress")
         except (json.JSONDecodeError, OSError) as e:
@@ -2272,7 +2272,7 @@ async def resolve_worktree_conflicts(task_id: str, options: ConflictResolveOptio
                     logger.warning(f"AI resolution for {file_path} still has markers, cleaning up")
                     resolved_content = _clean_conflict_markers(resolved_content)
 
-                full_path.write_text(resolved_content)
+                full_path.write_text(resolved_content, encoding="utf-8")
                 logger.info(f"Wrote resolved content to {full_path}")
 
                 result = subprocess.run(
@@ -2558,7 +2558,7 @@ async def resolve_uncommitted_conflicts(task_id: str):
                     # Write merged content to working directory
                     full_path = project_path / file_path
                     full_path.parent.mkdir(parents=True, exist_ok=True)
-                    full_path.write_text(merge_result.get("content", ""))
+                    full_path.write_text(merge_result.get("content", ""), encoding="utf-8")
                     resolved_files.append(file_path)
                 else:
                     failed_files.append({"file": file_path, "error": merge_result.get("error", "Unknown error")})
@@ -2775,7 +2775,7 @@ async def resolve_git_merge_conflicts(task_id: str):
                     resolved_content = _clean_conflict_markers(resolved_content)
 
                 # Write resolved content
-                full_path.write_text(resolved_content)
+                full_path.write_text(resolved_content, encoding="utf-8")
                 logger.info(f"Wrote resolved content to {full_path}")
 
                 # Stage the file
@@ -3252,7 +3252,7 @@ async def create_pr_from_task(task_id: str, options: CreatePRFromTaskOptions = N
             metadata = reqs.setdefault("metadata", {})
             metadata["githubPrNumber"] = pr_number
             metadata["githubPrUrl"] = pr_url
-            req_file.write_text(json.dumps(reqs, indent=2))
+            req_file.write_text(json.dumps(reqs, indent=2), encoding="utf-8")
         except (json.JSONDecodeError, OSError) as e:
             logger.warning(f"Could not persist PR linkage to requirements.json: {e}")
 
@@ -3414,7 +3414,7 @@ async def ship_task(task_id: str):
             reqs = json.loads(req_file.read_text(encoding="utf-8"))
             md = reqs.setdefault("metadata", {})
             md.update(updates)
-            req_file.write_text(json.dumps(reqs, indent=2))
+            req_file.write_text(json.dumps(reqs, indent=2), encoding="utf-8")
         except (json.JSONDecodeError, OSError) as e:
             logger.warning(f"Could not persist ship state to requirements.json: {e}")
 
@@ -3604,7 +3604,7 @@ async def publish_task(task_id: str):
             reqs = json.loads(req_file.read_text(encoding="utf-8"))
             md = reqs.setdefault("metadata", {})
             md.update(updates)
-            req_file.write_text(json.dumps(reqs, indent=2))
+            req_file.write_text(json.dumps(reqs, indent=2), encoding="utf-8")
         except (json.JSONDecodeError, OSError) as e:
             logger.warning(f"Could not persist publish state to requirements.json: {e}")
 
@@ -4110,7 +4110,7 @@ async def get_worktree_diff(task_id: str):
             if not main_file.exists():
                 # New file created by the agent
                 try:
-                    content = f.read_text(errors='replace')
+                    content = f.read_text(encoding="utf-8", errors='replace')
                     line_count = content.count('\n') + (1 if content and not content.endswith('\n') else 0)
                     # Generate a unified diff for display
                     diff_lines = [f"--- /dev/null", f"+++ b/{f.name}"]

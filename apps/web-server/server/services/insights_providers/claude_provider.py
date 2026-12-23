@@ -67,7 +67,7 @@ class ClaudeProvider(ProviderStrategy):
 
         if profiles_file.exists():
             try:
-                data = json.loads(profiles_file.read_text())
+                data = json.loads(profiles_file.read_text(encoding="utf-8"))
                 profiles = data.get("profiles", [])
                 active_id = data.get("activeProfileId")
                 usable = [p for p in profiles if p.get("oauthToken") or p.get("token")]
@@ -86,7 +86,7 @@ class ClaudeProvider(ProviderStrategy):
 
         token_file = Path.home() / ".claude" / "oauth_token"
         if token_file.exists():
-            token = token_file.read_text().strip()
+            token = token_file.read_text(encoding="utf-8").strip()
             if token:
                 return (token, "static-fallback", "Static Token")
 

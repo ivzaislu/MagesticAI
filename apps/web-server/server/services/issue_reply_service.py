@@ -30,7 +30,7 @@ def _resolve_model() -> str:
     settings_file = Path.home() / ".openmagic-ai" / "settings.json"
     if settings_file.exists():
         try:
-            settings = json.loads(settings_file.read_text())
+            settings = json.loads(settings_file.read_text(encoding="utf-8"))
             model = (settings.get("defaultModel") or "").strip()
             if model:
                 return model
@@ -48,7 +48,7 @@ def _build_context(spec_dir: Path) -> str:
     plan_file = spec_dir / "implementation_plan.json"
     if plan_file.exists():
         try:
-            plan = json.loads(plan_file.read_text())
+            plan = json.loads(plan_file.read_text(encoding="utf-8"))
             lines: list[str] = []
             for st in (plan.get("subtasks") or [])[:20]:
                 if isinstance(st, dict):
@@ -67,7 +67,7 @@ def _build_context(spec_dir: Path) -> str:
     qa_report = spec_dir / "qa_report.md"
     if qa_report.exists():
         try:
-            parts.append("QA report (excerpt):\n" + qa_report.read_text()[:1200])
+            parts.append("QA report (excerpt):\n" + qa_report.read_text(encoding="utf-8")[:1200])
         except OSError:
             pass
 

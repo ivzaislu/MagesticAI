@@ -331,7 +331,7 @@ class NotificationService:
             if not settings_file.exists():
                 return
 
-            app_settings = json.loads(settings_file.read_text())
+            app_settings = json.loads(settings_file.read_text(encoding="utf-8"))
             notifications = app_settings.get("notifications", {})
 
             # Check master email toggle

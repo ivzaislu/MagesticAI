@@ -146,7 +146,7 @@ async def start_task(task_id: str, request: StartTaskRequest, raw_request: Reque
     if implementation_plan.exists():
         try:
             import json
-            plan_data = json.loads(implementation_plan.read_text())
+            plan_data = json.loads(implementation_plan.read_text(encoding="utf-8"))
             # Valid plan must have "phases" key (even if empty array)
             plan_is_valid = "phases" in plan_data and isinstance(plan_data.get("phases"), (list, dict))
             logger.info(f"[StartTask] Plan validity check: has_phases={plan_is_valid}, keys={list(plan_data.keys())}")
@@ -174,7 +174,7 @@ async def start_task(task_id: str, request: StartTaskRequest, raw_request: Reque
             )
 
         try:
-            requirements = json.loads(requirements_file.read_text())
+            requirements = json.loads(requirements_file.read_text(encoding="utf-8"))
             title = requirements.get("title", spec_id)
             description = requirements.get("description", "")
         except json.JSONDecodeError:
@@ -199,7 +199,7 @@ async def start_task(task_id: str, request: StartTaskRequest, raw_request: Reque
             spec_file = spec_dir / "spec.md"
             if not spec_file.exists():
                 spec_content = f"# {title}\n\n{description}\n"
-                spec_file.write_text(spec_content)
+                spec_file.write_text(spec_content, encoding="utf-8")
 
             # 2. Generate implementation_plan.json with 1 subtask
             plan_data = {
@@ -222,7 +222,7 @@ async def start_task(task_id: str, request: StartTaskRequest, raw_request: Reque
                 ],
                 "last_updated": datetime.now().isoformat(),
             }
-            implementation_plan.write_text(json.dumps(plan_data, indent=2))
+            implementation_plan.write_text(json.dumps(plan_data, indent=2), encoding="utf-8")
 
             # 3. Pre-approve (skip review gate)
             review_state_file = spec_dir / "review_state.json"
@@ -230,14 +230,14 @@ async def start_task(task_id: str, request: StartTaskRequest, raw_request: Reque
                 "approved": True,
                 "approved_by": "auto-simple",
                 "approved_at": datetime.now().isoformat(),
-            }, indent=2))
+            }, indent=2), encoding="utf-8")
 
             # 4. Set task_metadata for quick mode + reduced thinking
             task_metadata_file = spec_dir / "task_metadata.json"
             task_metadata = {}
             if task_metadata_file.exists():
                 try:
-                    task_metadata = json.loads(task_metadata_file.read_text())
+                    task_metadata = json.loads(task_metadata_file.read_text(encoding="utf-8"))
                 except (json.JSONDecodeError, OSError):
                     pass
             task_metadata["complexity"] = "simple"
@@ -249,7 +249,7 @@ async def start_task(task_id: str, request: StartTaskRequest, raw_request: Reque
                 "coding": "medium",
                 "qa": "low",
             }
-            task_metadata_file.write_text(json.dumps(task_metadata, indent=2))
+            task_metadata_file.write_text(json.dumps(task_metadata, indent=2), encoding="utf-8")
 
             # Mark plan as valid so we fall through to the execution path below
             plan_is_valid = True
@@ -273,12 +273,12 @@ async def start_task(task_id: str, request: StartTaskRequest, raw_request: Reque
                 # Create minimal plan file if it doesn't exist
                 try:
                     if implementation_plan.exists():
-                        plan = json.loads(implementation_plan.read_text())
+                        plan = json.loads(implementation_plan.read_text(encoding="utf-8"))
                     else:
                         plan = {}
                     plan["status"] = "in_progress"
                     plan["phase"] = "spec_creation"
-                    implementation_plan.write_text(json.dumps(plan, indent=2))
+                    implementation_plan.write_text(json.dumps(plan, indent=2), encoding="utf-8")
                     logger.info(f"[StartTask] Persisted status=in_progress (spec creation) to {implementation_plan}")
                 except (json.JSONDecodeError, OSError) as e:
                     logger.warning(f"[StartTask] Failed to persist spec creation status: {e}")
@@ -303,7 +303,7 @@ async def start_task(task_id: str, request: StartTaskRequest, raw_request: Reque
     task_metadata = {}
     if task_metadata_file.exists():
         try:
-            task_metadata = json.loads(task_metadata_file.read_text())
+            task_metadata = json.loads(task_metadata_file.read_text(encoding="utf-8"))
         except json.JSONDecodeError:
             pass
 
@@ -315,7 +315,7 @@ async def start_task(task_id: str, request: StartTaskRequest, raw_request: Reque
 
     # Write updated task_metadata.json if we have any settings
     if task_metadata:
-        task_metadata_file.write_text(json.dumps(task_metadata, indent=2))
+        task_metadata_file.write_text(json.dumps(task_metadata, indent=2), encoding="utf-8")
 
     # Determine mode: use request mode if provided, otherwise fall back to task_metadata
     effective_mode = request.mode
@@ -337,7 +337,7 @@ async def start_task(task_id: str, request: StartTaskRequest, raw_request: Reque
     review_state_file = spec_dir / "review_state.json"
     if review_state_file.exists():
         try:
-            review_data = json.loads(review_state_file.read_text())
+            review_data = json.loads(review_state_file.read_text(encoding="utf-8"))
             if review_data.get("approved", False):
                 force_execution = True
                 logger.info(f"[StartTask] Plan was manually approved for {task_id}, using --force")
@@ -366,7 +366,7 @@ async def start_task(task_id: str, request: StartTaskRequest, raw_request: Reque
         require_review = False
         if task_metadata_file.exists():
             try:
-                tm = json.loads(task_metadata_file.read_text())
+                tm = json.loads(task_metadata_file.read_text(encoding="utf-8"))
                 require_review = tm.get("requireReviewBeforeCoding", False)
             except (json.JSONDecodeError, OSError):
                 pass
@@ -374,10 +374,10 @@ async def start_task(task_id: str, request: StartTaskRequest, raw_request: Reque
         if require_review:
             try:
                 if implementation_plan.exists():
-                    plan = json.loads(implementation_plan.read_text())
+                    plan = json.loads(implementation_plan.read_text(encoding="utf-8"))
                     plan["status"] = "human_review"
                     plan["reviewReason"] = "plan_review"
-                    implementation_plan.write_text(json.dumps(plan, indent=2))
+                    implementation_plan.write_text(json.dumps(plan, indent=2), encoding="utf-8")
                     logger.info(f"[StartTask] Plan requires approval for {task_id}, set human_review")
             except (json.JSONDecodeError, OSError) as e:
                 logger.warning(f"[StartTask] Failed to persist human_review status: {e}")
@@ -412,9 +412,9 @@ async def start_task(task_id: str, request: StartTaskRequest, raw_request: Reque
         # This ensures the task shows as "in_progress" even after browser refresh
         try:
             if implementation_plan.exists():
-                plan = json.loads(implementation_plan.read_text())
+                plan = json.loads(implementation_plan.read_text(encoding="utf-8"))
                 plan["status"] = "in_progress"
-                implementation_plan.write_text(json.dumps(plan, indent=2))
+                implementation_plan.write_text(json.dumps(plan, indent=2), encoding="utf-8")
                 logger.info(f"[StartTask] Persisted status=in_progress to {implementation_plan}")
         except (json.JSONDecodeError, OSError) as e:
             logger.warning(f"[StartTask] Failed to persist status: {e}")
@@ -518,7 +518,7 @@ async def recover_task(task_id: str, request: RecoverTaskRequest = RecoverTaskRe
     plan = {}
     if plan_file.exists():
         try:
-            plan = json.loads(plan_file.read_text())
+            plan = json.loads(plan_file.read_text(encoding="utf-8"))
         except json.JSONDecodeError:
             pass
 
@@ -533,7 +533,7 @@ async def recover_task(task_id: str, request: RecoverTaskRequest = RecoverTaskRe
         plan.pop("reviewReason", None)
 
     plan["status"] = reset_status
-    plan_file.write_text(json.dumps(plan, indent=2))
+    plan_file.write_text(json.dumps(plan, indent=2), encoding="utf-8")
 
     # Auto-restart if requested
     if auto_restart:
@@ -550,7 +550,7 @@ async def recover_task(task_id: str, request: RecoverTaskRequest = RecoverTaskRe
             # Persist updated status so UI doesn't immediately revert to backlog on refresh
             plan["status"] = reset_status
             plan.pop("reviewReason", None)
-            plan_file.write_text(json.dumps(plan, indent=2))
+            plan_file.write_text(json.dumps(plan, indent=2), encoding="utf-8")
         except Exception as e:
             # If auto-restart fails, still return success for recovery
             import logging

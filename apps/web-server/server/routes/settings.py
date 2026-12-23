@@ -342,7 +342,7 @@ def load_app_settings() -> AppSettings:
     settings_file = get_settings_file()
     if settings_file.exists():
         try:
-            data = json.loads(settings_file.read_text())
+            data = json.loads(settings_file.read_text(encoding="utf-8"))
             return AppSettings(**data)
         except (json.JSONDecodeError, TypeError):
             pass
@@ -353,7 +353,7 @@ def save_app_settings(settings: AppSettings) -> None:
     """Save application settings to disk."""
     settings_file = get_settings_file()
     settings_file.parent.mkdir(parents=True, exist_ok=True)
-    settings_file.write_text(settings.model_dump_json(indent=2))
+    settings_file.write_text(settings.model_dump_json(indent=2), encoding="utf-8")
 
 
 # --------------------------------------------------------------------------
@@ -414,7 +414,7 @@ async def regenerate_api_token():
 
     # Generate new token
     new_token = secrets.token_urlsafe(32)
-    token_file.write_text(new_token)
+    token_file.write_text(new_token, encoding="utf-8")
     token_file.chmod(0o600)
 
     # Update settings (note: requires server restart to take effect)
@@ -491,7 +491,7 @@ async def update_api_key(request: UpdateApiKeyRequest):
             # Read existing .env or start fresh
             existing = {}
             if env_path.exists():
-                for line in env_path.read_text().split("\n"):
+                for line in env_path.read_text(encoding="utf-8").split("\n"):
                     line = line.strip()
                     if line and not line.startswith("#") and "=" in line:
                         key, value = line.split("=", 1)
@@ -509,7 +509,7 @@ async def update_api_key(request: UpdateApiKeyRequest):
             # Write back with secure permissions
             env_path.parent.mkdir(parents=True, exist_ok=True)
             content = "\n".join(f"{k}={v}" for k, v in existing.items())
-            env_path.write_text(content)
+            env_path.write_text(content, encoding="utf-8")
 
             # Set secure file permissions (owner read/write only)
             env_path.chmod(0o600)
@@ -974,7 +974,7 @@ async def get_tab_state():
     tab_file = get_tab_state_file()
     if tab_file.exists():
         try:
-            data = json.loads(tab_file.read_text())
+            data = json.loads(tab_file.read_text(encoding="utf-8"))
             return {"success": True, "data": data}
         except json.JSONDecodeError:
             pass
@@ -987,7 +987,7 @@ async def save_tab_state(state: dict):
     try:
         tab_file = get_tab_state_file()
         tab_file.parent.mkdir(parents=True, exist_ok=True)
-        tab_file.write_text(json.dumps(state, indent=2))
+        tab_file.write_text(json.dumps(state, indent=2), encoding="utf-8")
         return {"success": True}
     except OSError as e:
         raise HTTPException(
@@ -1040,7 +1040,7 @@ def load_profiles() -> dict:
     profiles_file = get_profiles_file()
     if profiles_file.exists():
         try:
-            data = json.loads(profiles_file.read_text())
+            data = json.loads(profiles_file.read_text(encoding="utf-8"))
             # Normalize field names for backward compatibility
             if "profiles" in data:
                 data["profiles"] = [
@@ -1056,7 +1056,7 @@ def save_profiles(data: dict) -> None:
     """Save Claude profiles with secure file permissions."""
     profiles_file = get_profiles_file()
     profiles_file.parent.mkdir(parents=True, exist_ok=True)
-    profiles_file.write_text(json.dumps(data, indent=2))
+    profiles_file.write_text(json.dumps(data, indent=2), encoding="utf-8")
     # Set secure file permissions (owner read/write only) since profiles contain tokens
     profiles_file.chmod(0o600)
 
@@ -1354,7 +1354,7 @@ def _poll_token_and_save(profile_id: str, logger: logging.Logger, mtime_before: 
             if credentials_path.exists():
                 cred_mtime_now = credentials_path.stat().st_mtime
                 if cred_mtime_now > mtime_before:
-                    cred_data = json.loads(credentials_path.read_text())
+                    cred_data = json.loads(credentials_path.read_text(encoding="utf-8"))
                     t = cred_data.get("claudeAiOauth", {}).get("accessToken")
                     if t and t.startswith("sk-ant-oat01-"):
                         token = t
@@ -1540,7 +1540,7 @@ async def get_auto_switch_settings():
     auto_switch_file = get_auto_switch_file()
     if auto_switch_file.exists():
         try:
-            data = json.loads(auto_switch_file.read_text())
+            data = json.loads(auto_switch_file.read_text(encoding="utf-8"))
             return {"success": True, "data": data}
         except json.JSONDecodeError:
             pass
@@ -1586,7 +1586,7 @@ async def update_auto_switch_settings(settings_update: AutoSwitchSettingsUpdate)
         }
         if auto_switch_file.exists():
             try:
-                current = json.loads(auto_switch_file.read_text())
+                current = json.loads(auto_switch_file.read_text(encoding="utf-8"))
             except json.JSONDecodeError as e:
                 return {
                     "success": False,
@@ -1601,7 +1601,7 @@ async def update_auto_switch_settings(settings_update: AutoSwitchSettingsUpdate)
         auto_switch_file.parent.mkdir(parents=True, exist_ok=True)
         
         # Write updated settings with pretty formatting
-        auto_switch_file.write_text(json.dumps(current, indent=2))
+        auto_switch_file.write_text(json.dumps(current, indent=2), encoding="utf-8")
         
         # Set secure file permissions (owner read/write only)
         # Following security pattern from save_profiles() and other Phase 2/3 endpoints
@@ -1749,7 +1749,7 @@ async def request_usage_update():
         return default_response
 
     try:
-        stats = json.loads(stats_file.read_text())
+        stats = json.loads(stats_file.read_text(encoding="utf-8"))
 
         # Get today's date
         today = datetime.now().strftime("%Y-%m-%d")
@@ -1814,7 +1814,7 @@ def load_api_profiles() -> dict:
     profiles_file = get_api_profiles_file()
     if profiles_file.exists():
         try:
-            return json.loads(profiles_file.read_text())
+            return json.loads(profiles_file.read_text(encoding="utf-8"))
         except json.JSONDecodeError:
             pass
     return {"profiles": [], "activeProfileId": None}
@@ -1828,7 +1828,7 @@ def save_api_profiles(data: dict) -> None:
     """
     profiles_file = get_api_profiles_file()
     profiles_file.parent.mkdir(parents=True, exist_ok=True)
-    profiles_file.write_text(json.dumps(data, indent=2))
+    profiles_file.write_text(json.dumps(data, indent=2), encoding="utf-8")
     # Set secure file permissions to protect API keys (owner read/write only)
     profiles_file.chmod(0o600)
 
@@ -2170,7 +2170,7 @@ async def update_source_env(config: SourceEnvUpdate):
         # Read existing .env or start fresh
         existing = {}
         if env_path.exists():
-            for line in env_path.read_text().split("\n"):
+            for line in env_path.read_text(encoding="utf-8").split("\n"):
                 line = line.strip()
                 if line and not line.startswith("#") and "=" in line:
                     key, value = line.split("=", 1)
@@ -2249,7 +2249,7 @@ async def update_source_env(config: SourceEnvUpdate):
             env_lines.append(f"{key}={value}")
 
         env_content = "\n".join(env_lines)
-        env_path.write_text(env_content)
+        env_path.write_text(env_content, encoding="utf-8")
 
         # Set secure file permissions (owner read/write only)
         # CRITICAL: .env files often contain sensitive API keys and tokens
@@ -2297,7 +2297,7 @@ async def get_auth_status():
 
     if profiles_file.exists():
         try:
-            data = json.loads(profiles_file.read_text())
+            data = json.loads(profiles_file.read_text(encoding="utf-8"))
             profiles = data.get("profiles", [])
             profile_count = len(profiles)
             active_id = data.get("activeProfileId")
@@ -2334,7 +2334,7 @@ async def check_claude_credentials_exist():
 
     if cred_path.exists():
         try:
-            data = json.loads(cred_path.read_text())
+            data = json.loads(cred_path.read_text(encoding="utf-8"))
             token = data.get("claudeAiOauth", {}).get("accessToken")
             exists = bool(token and token.startswith("sk-ant-oat01-"))
         except (json.JSONDecodeError, KeyError):
@@ -2354,7 +2354,7 @@ async def import_claude_credentials():
         raise HTTPException(status_code=404, detail="Claude credentials file not found")
 
     try:
-        data = json.loads(cred_path.read_text())
+        data = json.loads(cred_path.read_text(encoding="utf-8"))
         token = data.get("claudeAiOauth", {}).get("accessToken")
         if not token or not token.startswith("sk-ant-oat01-"):
             raise HTTPException(status_code=400, detail="No valid OAuth token found in credentials file")
@@ -2367,7 +2367,7 @@ async def import_claude_credentials():
 
     if profiles_file.exists():
         try:
-            profiles_data = json.loads(profiles_file.read_text())
+            profiles_data = json.loads(profiles_file.read_text(encoding="utf-8"))
         except json.JSONDecodeError:
             profiles_data = {"profiles": [], "activeProfileId": None}
     else:
@@ -2388,7 +2388,7 @@ async def import_claude_credentials():
     profiles_data["profiles"].append(new_profile)
     profiles_data["activeProfileId"] = profile_id
 
-    profiles_file.write_text(json.dumps(profiles_data, indent=2))
+    profiles_file.write_text(json.dumps(profiles_data, indent=2), encoding="utf-8")
     profiles_file.chmod(0o600)
 
     # Also set env var for immediate use

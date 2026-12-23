@@ -148,14 +148,14 @@ class Settings(BaseSettings):
         token_file = get_data_file(".token")
 
         if token_file.exists():
-            return token_file.read_text().strip()
+            return token_file.read_text(encoding="utf-8").strip()
 
         # Generate new token
         token = secrets.token_urlsafe(32)
 
         # Save token
         token_file.parent.mkdir(parents=True, exist_ok=True)
-        token_file.write_text(token)
+        token_file.write_text(token, encoding="utf-8")
         token_file.chmod(0o600)  # Owner read/write only
 
         print(f"\n{'='*60}")
@@ -178,14 +178,14 @@ class Settings(BaseSettings):
         secret_file = get_data_file(".jwt_secret")
 
         if secret_file.exists():
-            return secret_file.read_text().strip()
+            return secret_file.read_text(encoding="utf-8").strip()
 
         # Generate new secret
         secret = secrets.token_urlsafe(32)
 
         # Save secret
         secret_file.parent.mkdir(parents=True, exist_ok=True)
-        secret_file.write_text(secret)
+        secret_file.write_text(secret, encoding="utf-8")
         secret_file.chmod(0o600)  # Owner read/write only
 
         return secret

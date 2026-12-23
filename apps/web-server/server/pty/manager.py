@@ -85,7 +85,7 @@ class PTYManager:
 
         if profiles_file.exists():
             try:
-                data = json.loads(profiles_file.read_text())
+                data = json.loads(profiles_file.read_text(encoding="utf-8"))
                 profiles = data.get("profiles", [])
                 active_id = data.get("activeProfileId")
 
@@ -109,7 +109,7 @@ class PTYManager:
         # 3) Fallback to ~/.claude/oauth_token
         token_file = Path.home() / ".claude" / "oauth_token"
         if token_file.exists():
-            token = token_file.read_text().strip()
+            token = token_file.read_text(encoding="utf-8").strip()
             if token:
                 return (token, "static-fallback", "Static Token")
 

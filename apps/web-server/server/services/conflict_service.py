@@ -58,7 +58,7 @@ class ConflictService:
         backend_env = backend_path / ".env"
         if backend_env.exists():
             logger.debug(f"Loading backend .env from {backend_env}")
-            with open(backend_env) as f:
+            with open(backend_env, encoding='utf-8') as f:
                 for line in f:
                     line = line.strip()
                     if line and not line.startswith('#') and '=' in line:

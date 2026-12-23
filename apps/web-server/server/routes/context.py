@@ -74,7 +74,7 @@ async def get_project_context(projectId: str = Path(...)):
     project_index = None
     if index_path.exists():
         try:
-            project_index = json.loads(index_path.read_text())
+            project_index = json.loads(index_path.read_text(encoding="utf-8"))
         except Exception:
             pass
 
@@ -82,7 +82,7 @@ async def get_project_context(projectId: str = Path(...)):
     env_path = project_path / ".openmagic-ai" / ".env"
     memory_enabled = False
     if env_path.exists():
-        env_content = env_path.read_text()
+        env_content = env_path.read_text(encoding="utf-8")
         memory_enabled = "GRAPHITI_ENABLED=true" in env_content
 
     # Collect recent memories from all specs
@@ -96,7 +96,7 @@ async def get_project_context(projectId: str = Path(...)):
                     for insight_file in insights_dir.glob("session_*.json"):
                         memory_count += 1
                         try:
-                            data = json.loads(insight_file.read_text())
+                            data = json.loads(insight_file.read_text(encoding="utf-8"))
                             memories.append({
                                 "id": f"{spec_dir.name}:{insight_file.stem}",
                                 "specId": spec_dir.name,
@@ -179,7 +179,7 @@ async def refresh_project_index(projectId: str = Path(...)):
         index_path = project_path / ".openmagic-ai" / "project_index.json"
         index_path.parent.mkdir(parents=True, exist_ok=True)
         import json
-        index_path.write_text(json.dumps(index, indent=2))
+        index_path.write_text(json.dumps(index, indent=2), encoding="utf-8")
 
         return {"success": True, "data": index}
     except Exception as e:
@@ -248,7 +248,7 @@ async def search_memories(projectId: str = Path(...), q: str = Query(...)):
                 if insights_dir.exists():
                     for insight_file in insights_dir.glob("session_*.json"):
                         try:
-                            data = json.loads(insight_file.read_text())
+                            data = json.loads(insight_file.read_text(encoding="utf-8"))
                             # Search in patterns, gotchas, what worked/failed
                             content_to_search = json.dumps(data).lower()
                             if query_lower in content_to_search:
@@ -298,7 +298,7 @@ async def get_recent_memories(projectId: str = Path(...), limit: int = Query(10)
                 if insights_dir.exists():
                     for insight_file in insights_dir.glob("session_*.json"):
                         try:
-                            data = json.loads(insight_file.read_text())
+                            data = json.loads(insight_file.read_text(encoding="utf-8"))
                             memories.append({
                                 "id": f"{spec_dir.name}:{insight_file.stem}",
                                 "specId": spec_dir.name,
@@ -374,7 +374,7 @@ async def get_project_env(projectId: str = Path(...)):
 
     if env_path.exists():
         try:
-            env_content = env_path.read_text()
+            env_content = env_path.read_text(encoding="utf-8")
             for line in env_content.split("\n"):
                 line = line.strip()
                 if not line or line.startswith("#"):
@@ -477,7 +477,7 @@ async def update_project_env(projectId: str = Path(...), config: ProjectEnvUpdat
         # Read existing .env or start fresh
         existing = {}
         if env_path.exists():
-            for line in env_path.read_text().split("\n"):
+            for line in env_path.read_text(encoding="utf-8").split("\n"):
                 line = line.strip()
                 if line and not line.startswith("#") and "=" in line:
                     key, value = line.split("=", 1)
@@ -573,7 +573,7 @@ async def update_project_env(projectId: str = Path(...), config: ProjectEnvUpdat
 
         # Write back to .env file
         content = "\n".join(f"{k}={v}" for k, v in existing.items())
-        env_path.write_text(content)
+        env_path.write_text(content, encoding="utf-8")
 
         # Set secure file permissions (owner read/write only)
         # This is critical for protecting API keys and tokens

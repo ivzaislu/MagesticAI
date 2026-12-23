@@ -281,7 +281,7 @@ async def clear_terminal_sessions(project: str | None = None):
         projects_file = get_data_file("projects.json")
         if projects_file.exists():
             try:
-                projects_data = json.loads(projects_file.read_text())
+                projects_data = json.loads(projects_file.read_text(encoding="utf-8"))
                 # Handle both dict and list formats
                 if isinstance(projects_data, dict):
                     projects_list = list(projects_data.values())
@@ -547,7 +547,7 @@ async def save_terminal_buffer(terminal_id: str, request: dict):
         }
 
         # Save session to file
-        session_file.write_text(json.dumps(session_data, indent=2))
+        session_file.write_text(json.dumps(session_data, indent=2), encoding="utf-8")
 
         # Set secure file permissions (owner read/write only)
         session_file.chmod(0o600)

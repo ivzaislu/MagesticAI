@@ -173,7 +173,7 @@ class TaskLogWriter:
         """Ensure task_logs.json exists with proper structure."""
         if self.log_file.exists():
             try:
-                with open(self.log_file) as f:
+                with open(self.log_file, encoding='utf-8') as f:
                     return json.load(f)
             except (OSError, json.JSONDecodeError):
                 pass
@@ -213,7 +213,7 @@ class TaskLogWriter:
         """Save task_logs.json."""
         self.spec_dir.mkdir(parents=True, exist_ok=True)
         data["updated_at"] = datetime.now().isoformat()
-        with open(self.log_file, 'w') as f:
+        with open(self.log_file, 'w', encoding='utf-8') as f:
             json.dump(data, f, indent=2)
 
     def _detect_tool(self, line: str) -> tuple[str, str] | None:
@@ -516,7 +516,7 @@ class AgentService:
 
         if profiles_file.exists():
             try:
-                data = json.loads(profiles_file.read_text())
+                data = json.loads(profiles_file.read_text(encoding="utf-8"))
                 profiles = data.get("profiles", [])
                 active_id = data.get("activeProfileId")
 
@@ -551,7 +551,7 @@ class AgentService:
         # Fallback to static token file
         token_file = Path.home() / ".claude" / "oauth_token"
         if token_file.exists():
-            token = token_file.read_text().strip()
+            token = token_file.read_text(encoding="utf-8").strip()
             logger.info("[AgentService] Using fallback token from ~/.claude/oauth_token")
             return (token, "static-fallback", "Static Token")
 
@@ -585,7 +585,7 @@ class AgentService:
             return True
 
         try:
-            data = json.loads(task_logs_file.read_text())
+            data = json.loads(task_logs_file.read_text(encoding="utf-8"))
             phases = data.get("phases", {})
 
             # Check if any phase has entries
@@ -623,7 +623,7 @@ class AgentService:
             return False
 
         try:
-            data = json.loads(settings_file.read_text())
+            data = json.loads(settings_file.read_text(encoding="utf-8"))
             enabled = data.get("enabled", False)
             auto_switch_on_rate_limit = data.get("autoSwitchOnRateLimit", False)
 
@@ -704,14 +704,14 @@ class AgentService:
 
         try:
             # Read current profiles
-            data = json.loads(profiles_file.read_text())
+            data = json.loads(profiles_file.read_text(encoding="utf-8"))
             old_active = data.get("activeProfileId")
 
             # Update active profile
             data["activeProfileId"] = profile_id
 
             # Write back with secure permissions
-            profiles_file.write_text(json.dumps(data, indent=2))
+            profiles_file.write_text(json.dumps(data, indent=2), encoding="utf-8")
             profiles_file.chmod(0o600)
 
             # Update env token to match active profile (if available)
@@ -914,7 +914,7 @@ class AgentService:
                 if spec_dir:
                     plan_file = spec_dir / "implementation_plan.json"
                     if plan_file.exists():
-                        plan = json.loads(plan_file.read_text())
+                        plan = json.loads(plan_file.read_text(encoding="utf-8"))
                         # Extract all subtasks from all phases
                         phases = plan.get("phases", [])
                         for phase in phases:
@@ -1174,8 +1174,8 @@ class AgentService:
                     # These fields are set by _update_plan_status and shouldn't be overwritten
                     if filename == "implementation_plan.json" and dst.exists():
                         try:
-                            main_plan = json.loads(dst.read_text())
-                            worktree_plan = json.loads(src.read_text())
+                            main_plan = json.loads(dst.read_text(encoding="utf-8"))
+                            worktree_plan = json.loads(src.read_text(encoding="utf-8"))
 
                             # Preserve top-level fields from main spec
                             preserved_status = main_plan.get("status")
@@ -1213,7 +1213,7 @@ class AgentService:
                                         if main_rank > wt_rank:
                                             subtask["status"] = main_subtask_statuses[sid]
 
-                            dst.write_text(json.dumps(merged_plan, indent=2))
+                            dst.write_text(json.dumps(merged_plan, indent=2), encoding="utf-8")
                         except (json.JSONDecodeError, OSError) as merge_err:
                             logger.warning(f"[AgentService] Failed to merge implementation_plan.json, falling back to copy: {merge_err}")
                             shutil.copy2(src, dst)
@@ -1260,7 +1260,7 @@ class AgentService:
             # Read implementation plan for progress info
             plan_file = main_spec / "implementation_plan.json"
             if plan_file.exists():
-                plan = json.loads(plan_file.read_text())
+                plan = json.loads(plan_file.read_text(encoding="utf-8"))
 
                 # Calculate progress from subtasks in phases
                 all_subtasks = []
@@ -1509,7 +1509,7 @@ class AgentService:
                             # Check if this spec requires review
                             review_state_file = detected_spec_dir / "review_state.json"
                             if review_state_file.exists():
-                                review_data = json.loads(review_state_file.read_text())
+                                review_data = json.loads(review_state_file.read_text(encoding="utf-8"))
                                 if not review_data.get("approved", False):
                                     # Spec creation completed, now waiting for review
                                     logger.info(f"[AgentService] Spec {detected_spec_id} requires human review")
@@ -1582,7 +1582,7 @@ class AgentService:
                 # If review_state.json exists with approved=false, task is waiting for human review
                 if review_state_file.exists():
                     try:
-                        review_data = json.loads(review_state_file.read_text())
+                        review_data = json.loads(review_state_file.read_text(encoding="utf-8"))
                         if not review_data.get("approved", False):
                             # This is NOT a failure - it's waiting for human review!
                             logger.info(f"[AgentService] Task {task_id} awaiting human review (not a failure)")
@@ -1758,7 +1758,7 @@ class AgentService:
                 plan_file = project_path / ".openmagic-ai" / "specs" / spec_id / "implementation_plan.json"
                 if plan_file.exists():
                     try:
-                        plan_data = json.loads(plan_file.read_text())
+                        plan_data = json.loads(plan_file.read_text(encoding="utf-8"))
                         completed_count = 0
                         total_count = 0
                         for phase in plan_data.get("phases", []):
@@ -1985,7 +1985,7 @@ class AgentService:
             if meta_file.exists():
                 try:
                     require_review = bool(
-                        json.loads(meta_file.read_text()).get("requireReviewBeforeCoding", False)
+                        json.loads(meta_file.read_text(encoding="utf-8")).get("requireReviewBeforeCoding", False)
                     )
                 except (json.JSONDecodeError, OSError):
                     pass
@@ -2027,7 +2027,7 @@ class AgentService:
         phase_enum = phase_enum_map.get(status)
 
         try:
-            plan = json.loads(plan_file.read_text())
+            plan = json.loads(plan_file.read_text(encoding="utf-8"))
 
             # Don't overwrite if user explicitly marked task as done via kanban
             if plan.get("status") == "done":
@@ -2049,7 +2049,7 @@ class AgentService:
                 plan["status"] = status
 
             logger.info(f"[AgentService._update_plan_status] About to write file with status={plan.get('status')}, reviewReason={plan.get('reviewReason')}")
-            plan_file.write_text(json.dumps(plan, indent=2))
+            plan_file.write_text(json.dumps(plan, indent=2), encoding="utf-8")
             logger.info(f"[AgentService._update_plan_status] Successfully wrote plan_file")
             logger.info(f"[AgentService] Updated plan status to '{plan['status']}' for {spec_id}")
 
@@ -2104,7 +2104,7 @@ class AgentService:
         selected_skill_ids: list[str] = []
         if task_metadata_file.exists():
             try:
-                task_metadata = json.loads(task_metadata_file.read_text())
+                task_metadata = json.loads(task_metadata_file.read_text(encoding="utf-8"))
                 raw_skills = task_metadata.get("selectedSkills", [])
                 # selectedSkills is stored as list[dict] with {id, name, category, source}
                 # Also handle plain string IDs for backward compatibility
@@ -2220,7 +2220,7 @@ class AgentService:
             if task_metadata_file.exists():
                 try:
                     import json
-                    metadata = json.loads(task_metadata_file.read_text())
+                    metadata = json.loads(task_metadata_file.read_text(encoding="utf-8"))
                     if metadata.get("requireReviewBeforeCoding", False):
                         should_auto_approve = False
                         logger.info(f"[AgentService] Task {task_id} requires manual review - NOT auto-approving spec")
@@ -2273,7 +2273,7 @@ class AgentService:
         backend_env_file = self.backend_path / ".env"
         if backend_env_file.exists():
             try:
-                with open(backend_env_file) as f:
+                with open(backend_env_file, encoding='utf-8') as f:
                     for line in f:
                         line = line.strip()
                         if line and not line.startswith('#') and '=' in line:
@@ -2291,7 +2291,7 @@ class AgentService:
         project_env_file = project_path / ".openmagic-ai" / ".env"
         if project_env_file.exists():
             try:
-                with open(project_env_file) as f:
+                with open(project_env_file, encoding='utf-8') as f:
                     for line in f:
                         line = line.strip()
                         if line and not line.startswith('#') and '=' in line:
@@ -2415,12 +2415,12 @@ class AgentService:
             if requirements_file.exists():
                 try:
                     import json
-                    requirements = json.loads(requirements_file.read_text())
+                    requirements = json.loads(requirements_file.read_text(encoding="utf-8"))
                     frontend_metadata = requirements.get("metadata", {})
 
                     # Read existing task_metadata or create new
                     if task_metadata_file.exists():
-                        task_metadata = json.loads(task_metadata_file.read_text())
+                        task_metadata = json.loads(task_metadata_file.read_text(encoding="utf-8"))
                     else:
                         task_metadata = {}
 
@@ -2429,7 +2429,7 @@ class AgentService:
                         task_metadata["requireReviewBeforeCoding"] = frontend_metadata["requireReviewBeforeCoding"]
 
                     # Save updated task_metadata.json
-                    task_metadata_file.write_text(json.dumps(task_metadata, indent=2))
+                    task_metadata_file.write_text(json.dumps(task_metadata, indent=2), encoding="utf-8")
 
                     require_review = task_metadata.get("requireReviewBeforeCoding", False)
                 except (json.JSONDecodeError, OSError) as e:
@@ -2437,7 +2437,7 @@ class AgentService:
             elif task_metadata_file.exists():
                 try:
                     import json
-                    task_metadata = json.loads(task_metadata_file.read_text())
+                    task_metadata = json.loads(task_metadata_file.read_text(encoding="utf-8"))
                     require_review = task_metadata.get("requireReviewBeforeCoding", False)
                     # Note: Quick Mode no longer forces review - respect requireReviewBeforeCoding setting
                 except (json.JSONDecodeError, OSError):
@@ -2481,7 +2481,7 @@ class AgentService:
         backend_env_file = self.backend_path / ".env"
         if backend_env_file.exists():
             try:
-                with open(backend_env_file) as f:
+                with open(backend_env_file, encoding='utf-8') as f:
                     for line in f:
                         line = line.strip()
                         if line and not line.startswith('#') and '=' in line:
@@ -2499,7 +2499,7 @@ class AgentService:
         project_env_file = project_path / ".openmagic-ai" / ".env"
         if project_env_file.exists():
             try:
-                with open(project_env_file) as f:
+                with open(project_env_file, encoding='utf-8') as f:
                     for line in f:
                         line = line.strip()
                         if line and not line.startswith('#') and '=' in line:
@@ -2523,7 +2523,7 @@ class AgentService:
             exec_metadata_file = exec_spec_dir / "task_metadata.json"
             if exec_metadata_file.exists():
                 try:
-                    exec_metadata = json.loads(exec_metadata_file.read_text())
+                    exec_metadata = json.loads(exec_metadata_file.read_text(encoding="utf-8"))
                     exec_model = exec_metadata.get("model", _DEFAULT_MODEL_ID)
                 except (json.JSONDecodeError, OSError):
                     pass
