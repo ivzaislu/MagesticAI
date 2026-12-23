@@ -16,6 +16,7 @@ from phase_config import (
     get_phase_thinking_budget,
     get_provider_extra_kwargs,
     infer_provider_from_model,
+    strip_provider_prefix,
 )
 from phase_event import ExecutionPhase, emit_phase
 from progress import count_subtasks, is_build_complete
@@ -102,16 +103,38 @@ def _create_qa_reviewer_provider(
     # openai-compatible needs base_url + api_key from the saved llm_endpoint row.
     # get_provider_extra_kwargs returns {model, base_url, api_key} which we
     # spread into the constructor.
+    #
+    # The QA reviewer prompt requires tool use (Read/Bash/Write) to review
+    # the code and write ``qa_signoff`` into implementation_plan.json.
+    # Text-only model providers cannot call tools — they describe the
+    # intended actions instead of executing them, degenerate into loops and
+    # never produce a verdict (observed live with gpt-4o-mini via a local
+    # Strata endpoint on 23.12.2026, two runs in a row).  Route these
+    # providers to the *agentic* variant of the same model — same connection
+    # details, same tool-calling protocol — as the primary QA client, so the
+    # reviewer can actually read files and record its sign-off.
     if normalised in {
         "openai-compatible", "openai", "openai-api", "oai",
         "lm-studio", "lmstudio", "vllm", "openrouter", "together",
         "together-ai", "groq", "localai", "anyscale",
     }:
         extra = get_provider_extra_kwargs("openai-compatible", model)
-        return get_qa_llm_provider(provider_name, **extra)
+        return get_provider(
+            "openai-compatible", phase="qa", working_dir=project_dir, **extra
+        )
 
-    # ollama / local / unknown — pass model through so the user's selection
-    # is honoured (e.g., "llama3.2" after prefix stripping).
+    # ollama / local — same reasoning as above: the agentic variant takes
+    # the bare model tag (no provider prefix).
+    if normalised in {"ollama", "local", "local-ollama"}:
+        return get_provider(
+            "ollama",
+            phase="qa",
+            working_dir=project_dir,
+            model=strip_provider_prefix(model),
+        )
+
+    # unknown provider — pass model through so the user's selection
+    # is honoured (the factory raises ValueError for unknown names).
     return get_qa_llm_provider(provider_name, model=model)
 
 
