@@ -71,7 +71,7 @@ def _load_env_file(env_file: Path, env: dict) -> None:
     if not env_file.exists():
         return
     try:
-        with open(env_file) as f:
+        with open(env_file, encoding='utf-8') as f:
             for line in f:
                 line = line.strip()
                 if line and not line.startswith("#") and "=" in line:
@@ -144,7 +144,7 @@ class PRReviewLogWriter:
         self._data["updatedAt"] = datetime.now().isoformat()
         try:
             self._logs_file.parent.mkdir(parents=True, exist_ok=True)
-            self._logs_file.write_text(json.dumps(self._data, indent=2))
+            self._logs_file.write_text(json.dumps(self._data, indent=2), encoding="utf-8")
         except OSError as e:
             logger.warning(f"Failed to write review logs: {e}")
 
@@ -502,7 +502,7 @@ class PRReviewService:
         )
         if review_file.exists():
             try:
-                result_data = json.loads(review_file.read_text())
+                result_data = json.loads(review_file.read_text(encoding="utf-8"))
             except (json.JSONDecodeError, OSError) as e:
                 logger.warning(f"Failed to read review result: {e}")
 

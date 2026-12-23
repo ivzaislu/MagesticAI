@@ -141,7 +141,7 @@ class InsightsService:
             "updatedAt": session.updated_at,
         }
 
-        with open(session_file, 'w') as f:
+        with open(session_file, 'w', encoding='utf-8') as f:
             json.dump(data, f, indent=2)
 
         self._sessions[session.id] = session
@@ -156,7 +156,7 @@ class InsightsService:
             return None
 
         try:
-            with open(session_file) as f:
+            with open(session_file, encoding='utf-8') as f:
                 data = json.load(f)
 
             session = InsightsSession(
@@ -192,7 +192,7 @@ class InsightsService:
         current_file = self._get_current_session_file(project_path)
 
         if current_file.exists():
-            session_id = current_file.read_text().strip()
+            session_id = current_file.read_text(encoding="utf-8").strip()
             session = self._load_session(project_path, session_id)
             if session:
                 return session
@@ -219,7 +219,7 @@ class InsightsService:
         self._save_session(project_path, session)
 
         current_file = self._get_current_session_file(project_path)
-        current_file.write_text(session.id)
+        current_file.write_text(session.id, encoding="utf-8")
 
         return session
 
@@ -228,7 +228,7 @@ class InsightsService:
         session = self._load_session(project_path, session_id)
         if session:
             current_file = self._get_current_session_file(project_path)
-            current_file.write_text(session_id)
+            current_file.write_text(session_id, encoding="utf-8")
         return session
 
     def list_sessions(self, project_path: Path) -> list[dict]:
@@ -240,7 +240,7 @@ class InsightsService:
             if session_file.name == "current_session.txt":
                 continue
             try:
-                with open(session_file) as f:
+                with open(session_file, encoding='utf-8') as f:
                     data = json.load(f)
                 sessions.append({
                     "id": data["id"],
@@ -268,7 +268,7 @@ class InsightsService:
 
         was_current = False
         current_file = self._get_current_session_file(project_path)
-        if current_file.exists() and current_file.read_text().strip() == session_id:
+        if current_file.exists() and current_file.read_text(encoding="utf-8").strip() == session_id:
             current_file.unlink()
             was_current = True
 
@@ -279,7 +279,7 @@ class InsightsService:
             if remaining:
                 # Switch to the most recent session (list is already sorted by updatedAt desc)
                 next_session_id = remaining[0]["id"]
-                current_file.write_text(next_session_id)
+                current_file.write_text(next_session_id, encoding="utf-8")
                 switched_to = next_session_id
 
         return {"deleted": True, "switchedTo": switched_to}
@@ -552,7 +552,7 @@ class InsightsService:
         current_file = self._get_current_session_file(project_path)
 
         if current_file.exists():
-            session_id = current_file.read_text().strip()
+            session_id = current_file.read_text(encoding="utf-8").strip()
             self.delete_session(project_path, session_id)
 
         return self.create_session(project_path, project_id)

@@ -238,7 +238,7 @@ class TerminalWorktreeService:
             return {"version": "1.0", "worktrees": []}
 
         try:
-            with open(self.config_file, "r") as f:
+            with open(self.config_file, "r", encoding="utf-8") as f:
                 return json.load(f)
         except (json.JSONDecodeError, OSError):
             return {"version": "1.0", "worktrees": []}
@@ -252,7 +252,7 @@ class TerminalWorktreeService:
         # Ensure parent directory exists
         self.config_file.parent.mkdir(parents=True, exist_ok=True)
 
-        with open(self.config_file, "w") as f:
+        with open(self.config_file, "w", encoding="utf-8") as f:
             json.dump(config, f, indent=2)
 
     def _add_worktree_to_config(self, worktree_config: Dict):

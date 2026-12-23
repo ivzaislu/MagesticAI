@@ -152,7 +152,7 @@ def _read_npm_package_version(bin_path: str) -> str | None:
         for parent in real_path.parents:
             pkg_json = parent / "package.json"
             if pkg_json.exists():
-                data = json.loads(pkg_json.read_text())
+                data = json.loads(pkg_json.read_text(encoding="utf-8"))
                 version = data.get("version")
                 if version:
                     return version
@@ -166,7 +166,7 @@ def _read_json_file(path: Path) -> dict | None:
     """Safely read and parse a JSON file."""
     try:
         if path.exists():
-            return json.loads(path.read_text())
+            return json.loads(path.read_text(encoding="utf-8"))
     except (json.JSONDecodeError, OSError) as e:
         logger.warning(f"Failed to read {path}: {e}")
     return None
@@ -261,7 +261,7 @@ def _detect_codex_credentials() -> tuple[bool, str | None, str | None]:
     config_path = cfg["config_file"]
     try:
         if config_path.exists():
-            content = config_path.read_text()
+            content = config_path.read_text(encoding="utf-8")
             if "api_key" in content or "OPENAI_API_KEY" in content:
                 return True, "api_key", None
     except OSError:
@@ -366,7 +366,7 @@ def _save_credentials(cli: str, data: dict) -> None:
     """Save credentials to ~/.openmagic-ai/{cli}-credentials.json with 0o600."""
     CREDENTIALS_DIR.mkdir(parents=True, exist_ok=True)
     path = CLI_CONFIG[cli]["stored_credentials"]
-    path.write_text(json.dumps(data, indent=2))
+    path.write_text(json.dumps(data, indent=2), encoding="utf-8")
     path.chmod(0o600)
 
 

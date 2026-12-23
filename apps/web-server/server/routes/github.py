@@ -127,7 +127,7 @@ def _persist_cli_token_to_project(project_id: str) -> bool:
     try:
         existing = {}
         if env_path.exists():
-            for line in env_path.read_text().split("\n"):
+            for line in env_path.read_text(encoding="utf-8").split("\n"):
                 line = line.strip()
                 if line and not line.startswith("#") and "=" in line:
                     key, value = line.split("=", 1)
@@ -137,7 +137,7 @@ def _persist_cli_token_to_project(project_id: str) -> bool:
 
         env_path.parent.mkdir(parents=True, exist_ok=True)
         content = "\n".join(f"{k}={v}" for k, v in existing.items())
-        env_path.write_text(content)
+        env_path.write_text(content, encoding="utf-8")
         env_path.chmod(0o600)
         return True
     except Exception:
@@ -159,7 +159,7 @@ def _resolve_utility_model() -> str:
     settings_file = FilePath.home() / ".openmagic-ai" / "settings.json"
     if settings_file.exists():
         try:
-            settings = json.loads(settings_file.read_text())
+            settings = json.loads(settings_file.read_text(encoding="utf-8"))
             model = (settings.get("defaultModel") or "").strip()
             if model:
                 return model
@@ -1365,7 +1365,7 @@ async def import_github_issues(projectId: str, request: ImportIssuesRequest):
                 "labels": label_names,
             },
         }
-        (spec_dir / "requirements.json").write_text(json.dumps(requirements, indent=2))
+        (spec_dir / "requirements.json").write_text(json.dumps(requirements, indent=2), encoding="utf-8")
 
         # Write spec.md
         body = issue_data.get("body", "") or ""
@@ -1374,7 +1374,7 @@ async def import_github_issues(projectId: str, request: ImportIssuesRequest):
         if label_names:
             spec_md += f"**Labels:** {', '.join(label_names)}\n"
         spec_md += f"\n## Description\n\n{body}\n"
-        (spec_dir / "spec.md").write_text(spec_md)
+        (spec_dir / "spec.md").write_text(spec_md, encoding="utf-8")
 
         imported += 1
         issues.append({

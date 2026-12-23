@@ -198,7 +198,7 @@ async def load_task_specs(projectId: str = Path(...), request: LoadSpecsRequest 
         spec_path = specs_dir / dir_name / "spec.md"
         if spec_path.exists():
             try:
-                content = spec_path.read_text()
+                content = spec_path.read_text(encoding="utf-8")
                 specs.append({
                     "taskId": task_id,
                     "content": content,
@@ -215,7 +215,7 @@ async def load_task_specs(projectId: str = Path(...), request: LoadSpecsRequest 
             matching = list(specs_dir.glob(f"{dir_name}*/spec.md"))
             if matching:
                 try:
-                    content = matching[0].read_text()
+                    content = matching[0].read_text(encoding="utf-8")
                     specs.append({
                         "taskId": task_id,
                         "content": content,
@@ -316,7 +316,7 @@ async def save_changelog(projectId: str = Path(...), request: ChangelogSaveReque
         # 1. Save changelog content
         existing_content = ""
         if changelog_path.exists():
-            existing_content = changelog_path.read_text()
+            existing_content = changelog_path.read_text(encoding="utf-8")
 
         # Prepend new content or replace based on format
         if request.format == "prepend" and existing_content:
@@ -335,7 +335,7 @@ async def save_changelog(projectId: str = Path(...), request: ChangelogSaveReque
         else:
             new_content = request.content
 
-        changelog_path.write_text(new_content)
+        changelog_path.write_text(new_content, encoding="utf-8")
 
         # 2. Update version in project files
         updated_files = []
@@ -344,10 +344,10 @@ async def save_changelog(projectId: str = Path(...), request: ChangelogSaveReque
         package_json = project_path / "package.json"
         if package_json.exists():
             try:
-                with open(package_json, 'r') as f:
+                with open(package_json, 'r', encoding='utf-8') as f:
                     pkg = json.load(f)
                 pkg['version'] = request.version
-                with open(package_json, 'w') as f:
+                with open(package_json, 'w', encoding='utf-8') as f:
                     json.dump(pkg, f, indent=2)
                     f.write('\n')  # Add trailing newline
                 updated_files.append("package.json")
@@ -358,7 +358,7 @@ async def save_changelog(projectId: str = Path(...), request: ChangelogSaveReque
         pyproject_toml = project_path / "pyproject.toml"
         if pyproject_toml.exists():
             try:
-                content = pyproject_toml.read_text()
+                content = pyproject_toml.read_text(encoding="utf-8")
                 # Simple regex replacement for version line
                 updated = re.sub(
                     r'(version\s*=\s*)["\']([^"\']+)["\']',
@@ -366,7 +366,7 @@ async def save_changelog(projectId: str = Path(...), request: ChangelogSaveReque
                     content,
                     count=1
                 )
-                pyproject_toml.write_text(updated)
+                pyproject_toml.write_text(updated, encoding="utf-8")
                 updated_files.append("pyproject.toml")
             except Exception as e:
                 logger.warning(f"Failed to update pyproject.toml: {e}")
@@ -375,14 +375,14 @@ async def save_changelog(projectId: str = Path(...), request: ChangelogSaveReque
         init_py_paths = list(project_path.glob("*/__init__.py"))
         for init_py in init_py_paths:
             try:
-                content = init_py.read_text()
+                content = init_py.read_text(encoding="utf-8")
                 if '__version__' in content:
                     updated = re.sub(
                         r'(__version__\s*=\s*)["\']([^"\']+)["\']',
                         f'\\1"{request.version}"',
                         content
                     )
-                    init_py.write_text(updated)
+                    init_py.write_text(updated, encoding="utf-8")
                     updated_files.append(str(init_py.relative_to(project_path)))
                     break  # Only update first __init__.py with __version__
             except Exception as e:
@@ -433,7 +433,7 @@ async def read_existing_changelog(projectId: str = Path(...)):
         }
 
     try:
-        content = changelog_path.read_text()
+        content = changelog_path.read_text(encoding="utf-8")
         last_version = extract_last_version_from_changelog(content)
 
         return {

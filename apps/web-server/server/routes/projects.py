@@ -136,7 +136,7 @@ def save_projects(projects: dict[str, dict]) -> None:
     """Save projects to disk."""
     projects_file = get_projects_file()
     projects_file.parent.mkdir(parents=True, exist_ok=True)
-    projects_file.write_text(json.dumps(projects, indent=2))
+    projects_file.write_text(json.dumps(projects, indent=2), encoding="utf-8")
 
 
 def analyze_project(path: str) -> dict:
@@ -613,7 +613,7 @@ async def update_project_settings(project_id: str, settings: ProjectSettingsUpda
 
         # Write back to .env file
         content = "\n".join(f"{k}={v}" for k, v in existing.items())
-        env_path.write_text(content)
+        env_path.write_text(content, encoding="utf-8")
 
         # Set secure file permissions (owner read/write only)
         env_path.chmod(0o600)
@@ -902,7 +902,7 @@ async def create_project_task(project_id: str, task_data: TaskCreateRequest):
 
 Created via OpenMagic AI Web UI
 """
-    (spec_dir / "spec.md").write_text(spec_content)
+    (spec_dir / "spec.md").write_text(spec_content, encoding="utf-8")
 
     # Create requirements.json
     requirements = {
@@ -912,7 +912,7 @@ Created via OpenMagic AI Web UI
     }
     if task_data.metadata:
         requirements["metadata"] = task_data.metadata
-    (spec_dir / "requirements.json").write_text(json.dumps(requirements, indent=2))
+    (spec_dir / "requirements.json").write_text(json.dumps(requirements, indent=2), encoding="utf-8")
 
     # Create task_metadata.json for phase_config.py to read model/thinking settings
     # This file is read by the backend to determine per-phase model and thinking levels
@@ -927,7 +927,7 @@ Created via OpenMagic AI Web UI
                 task_metadata[field] = task_data.metadata[field]
 
         if task_metadata:
-            (spec_dir / "task_metadata.json").write_text(json.dumps(task_metadata, indent=2))
+            (spec_dir / "task_metadata.json").write_text(json.dumps(task_metadata, indent=2), encoding="utf-8")
 
     task = tasks_module.spec_to_task(project_id, spec_dir)
     return tasks_module.task_to_dict(task)
@@ -1028,7 +1028,7 @@ async def archive_tasks(project_id: str, request: ArchiveTasksRequest):
         if request.version:
             plan["archivedInVersion"] = request.version
 
-        plan_file.write_text(json.dumps(plan, indent=2))
+        plan_file.write_text(json.dumps(plan, indent=2), encoding="utf-8")
         archived_count += 1
 
     if errors and archived_count == 0:
@@ -1093,7 +1093,7 @@ async def unarchive_tasks(project_id: str, request: UnarchiveTasksRequest):
         plan.pop("archivedAt", None)
         plan.pop("archivedInVersion", None)
 
-        plan_file.write_text(json.dumps(plan, indent=2))
+        plan_file.write_text(json.dumps(plan, indent=2), encoding="utf-8")
         unarchived_count += 1
 
     if errors and unarchived_count == 0:

@@ -153,7 +153,7 @@ async def initialize_git(request: InitGitRequest):
                 ".openmagic-ai/\n"
                 "dist/\n"
                 "build/\n"
-            )
+            , encoding="utf-8")
         except Exception:
             pass  # Not critical if this fails
 
@@ -1219,7 +1219,7 @@ async def squash_commits(projectId: str, request: SquashCommitsRequest):
                 detail=f"Project {projectId} not found"
             )
 
-        with open(projects_file) as f:
+        with open(projects_file, encoding='utf-8') as f:
             projects_data = json.loads(f.read())
 
         # Find project by ID
@@ -1393,7 +1393,7 @@ async def create_worktree(projectId: str, request: CreateWorktreeRequest):
                 detail=f"Project {projectId} not found"
             )
 
-        with open(projects_file) as f:
+        with open(projects_file, encoding='utf-8') as f:
             projects_data = json.loads(f.read())
 
         # Find project by ID
@@ -1632,7 +1632,7 @@ async def create_release(projectId: str, request: CreateReleaseRequest):
                 detail=f"Project {projectId} not found"
             )
 
-        with open(projects_file) as f:
+        with open(projects_file, encoding='utf-8') as f:
             projects_data = json.loads(f.read())
 
         # Find project by ID

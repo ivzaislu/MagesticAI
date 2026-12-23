@@ -233,7 +233,7 @@ class PRDataService:
             return {"success": False, "error": f"No review found for PR #{pr_number}"}
 
         try:
-            review_data = json.loads(review_file.read_text())
+            review_data = json.loads(review_file.read_text(encoding="utf-8"))
         except (json.JSONDecodeError, OSError) as e:
             return {"success": False, "error": f"Failed to read review data: {e}"}
 
@@ -269,7 +269,7 @@ class PRDataService:
         review_data["posted_at"] = datetime.now().isoformat()
 
         try:
-            review_file.write_text(json.dumps(review_data, indent=2))
+            review_file.write_text(json.dumps(review_data, indent=2), encoding="utf-8")
         except OSError:
             pass  # Non-fatal: review was posted but metadata update failed
 
@@ -442,7 +442,7 @@ class PRDataService:
         review_file = _review_file_path(project_path, pr_number)
         if review_file.exists():
             try:
-                review_data = json.loads(review_file.read_text())
+                review_data = json.loads(review_file.read_text(encoding="utf-8"))
                 last_reviewed_commit = review_data.get("reviewed_commit_sha")
                 posted_at = review_data.get("posted_at")
             except (json.JSONDecodeError, OSError):
@@ -528,7 +528,7 @@ class PRDataService:
             return {"success": True, "data": None}
 
         try:
-            result_data = json.loads(review_file.read_text())
+            result_data = json.loads(review_file.read_text(encoding="utf-8"))
             return {"success": True, "data": _convert_keys(result_data)}
         except json.JSONDecodeError:
             return {"success": False, "error": "Failed to parse stored review data"}
@@ -560,12 +560,12 @@ class PRDataService:
         index_file = _review_index_path(project_path)
         if index_file.exists():
             try:
-                index_data = json.loads(index_file.read_text())
+                index_data = json.loads(index_file.read_text(encoding="utf-8"))
                 reviews = index_data.get("reviews", [])
                 index_data["reviews"] = [
                     r for r in reviews if r.get("pr_number") != pr_number
                 ]
-                index_file.write_text(json.dumps(index_data, indent=2))
+                index_file.write_text(json.dumps(index_data, indent=2), encoding="utf-8")
             except (json.JSONDecodeError, OSError):
                 pass  # Non-fatal: review was deleted, index update failed
 
@@ -587,7 +587,7 @@ class PRDataService:
             return {"success": True, "data": None}
 
         try:
-            logs_data = json.loads(logs_file.read_text())
+            logs_data = json.loads(logs_file.read_text(encoding="utf-8"))
             return {"success": True, "data": logs_data}
         except json.JSONDecodeError:
             return {"success": False, "error": "Failed to parse review logs"}

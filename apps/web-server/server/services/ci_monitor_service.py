@@ -466,7 +466,7 @@ class CIMonitorService:
         if not req_file.exists():
             return None
         try:
-            reqs = json.loads(req_file.read_text())
+            reqs = json.loads(req_file.read_text(encoding="utf-8"))
         except (json.JSONDecodeError, OSError):
             return None
         metadata = reqs.get("metadata") or {}
@@ -495,7 +495,7 @@ class CIMonitorService:
         status = None
         if plan_file.exists():
             try:
-                status = json.loads(plan_file.read_text()).get("status")
+                status = json.loads(plan_file.read_text(encoding="utf-8")).get("status")
             except (json.JSONDecodeError, OSError):
                 status = None
         if status not in FINISHED_PLAN_STATUSES:
@@ -519,7 +519,7 @@ class CIMonitorService:
         state_file = spec_dir / STATE_FILENAME
         if state_file.exists():
             try:
-                loaded = json.loads(state_file.read_text())
+                loaded = json.loads(state_file.read_text(encoding="utf-8"))
                 if isinstance(loaded, dict):
                     state.update(loaded)
             except (json.JSONDecodeError, OSError) as e:
@@ -530,7 +530,7 @@ class CIMonitorService:
     def _save_state(spec_dir: Path, state: dict) -> None:
         state_file = spec_dir / STATE_FILENAME
         try:
-            state_file.write_text(json.dumps(state, indent=2))
+            state_file.write_text(json.dumps(state, indent=2), encoding="utf-8")
         except OSError as e:
             logger.warning("[CIMonitor] Cannot write %s: %s", state_file, e)
 
@@ -799,7 +799,7 @@ class CIMonitorService:
         # b) Append the ci-fix subtask + flip the plan status.
         plan_file = target.spec_dir / "implementation_plan.json"
         try:
-            plan = json.loads(plan_file.read_text())
+            plan = json.loads(plan_file.read_text(encoding="utf-8"))
         except (json.JSONDecodeError, OSError) as e:
             logger.error("[CIMonitor] Cannot read plan for %s: %s", target.task_id, e)
             return
@@ -807,7 +807,7 @@ class CIMonitorService:
         plan["status"] = "in_progress"
         plan["reviewReason"] = "ci_failed"
         try:
-            plan_file.write_text(json.dumps(plan, indent=2))
+            plan_file.write_text(json.dumps(plan, indent=2), encoding="utf-8")
         except OSError as e:
             logger.error("[CIMonitor] Cannot persist plan for %s: %s", target.task_id, e)
             return
@@ -850,7 +850,7 @@ class CIMonitorService:
             task_metadata_file = target.spec_dir / "task_metadata.json"
             if task_metadata_file.exists():
                 try:
-                    mode = json.loads(task_metadata_file.read_text()).get("mode") or "full"
+                    mode = json.loads(task_metadata_file.read_text(encoding="utf-8")).get("mode") or "full"
                 except (json.JSONDecodeError, OSError):
                     pass
             await agent_service.start_task_execution(
@@ -870,7 +870,7 @@ class CIMonitorService:
             try:
                 plan["status"] = "human_review"
                 plan["reviewReason"] = "ci_failed_resume_error"
-                plan_file.write_text(json.dumps(plan, indent=2))
+                plan_file.write_text(json.dumps(plan, indent=2), encoding="utf-8")
             except OSError:
                 pass
 
@@ -917,7 +917,7 @@ class CIMonitorService:
     def _write_text_best_effort(path: Path, content: str) -> None:
         try:
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(content)
+            path.write_text(content, encoding="utf-8")
         except OSError as e:
             logger.warning("[CIMonitor] Cannot write %s: %s", path, e)
 

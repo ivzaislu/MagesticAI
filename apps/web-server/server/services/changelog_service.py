@@ -188,7 +188,7 @@ class ChangelogService:
             # Load token from backend .env if not already in environment
             if "CLAUDE_CODE_OAUTH_TOKEN" not in env:
                 try:
-                    with open(backend_env_file, "r") as f:
+                    with open(backend_env_file, "r", encoding="utf-8") as f:
                         for line in f:
                             if line.startswith("CLAUDE_CODE_OAUTH_TOKEN="):
                                 token = line.split("=", 1)[1].strip().strip('"').strip("'")

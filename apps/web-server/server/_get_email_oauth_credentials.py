@@ -24,7 +24,7 @@ def get_email_oauth_credentials() -> tuple[str, str] | None:
         settings = get_settings()
         settings_file = Path(settings.PROJECTS_DATA_DIR) / "settings.json"
         if settings_file.exists():
-            data = json.loads(settings_file.read_text())
+            data = json.loads(settings_file.read_text(encoding="utf-8"))
             file_client_id = data.get("emailMicrosoftClientId")
             file_client_secret = data.get("emailMicrosoftClientSecret")
             if file_client_id and file_client_secret:
@@ -54,7 +54,7 @@ def get_google_oauth_credentials() -> tuple[str, str] | None:
         settings = get_settings()
         settings_file = Path(settings.PROJECTS_DATA_DIR) / "settings.json"
         if settings_file.exists():
-            data = json.loads(settings_file.read_text())
+            data = json.loads(settings_file.read_text(encoding="utf-8"))
             file_client_id = data.get("emailGoogleClientId")
             file_client_secret = data.get("emailGoogleClientSecret")
             if file_client_id and file_client_secret:
