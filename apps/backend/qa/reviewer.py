@@ -516,10 +516,20 @@ async def _run_tool_fallback(
 
     When a text-only provider (Ollama, OpenAI-compatible) returns QA analysis
     text but cannot update implementation_plan.json (no tool use), this
-    function delegates the file update to a tool-capable provider:
-    first the CLI chain (Claude → Codex → Gemini), then — for setups without
-    any of those CLIs (e.g. Strata-only) — an agentic provider matching the
-    QA model string (OpenAI-compatible / Ollama).
+    function delegates the file update to a tool-capable provider.
+
+    Candidates are tried in order until one writes a valid ``qa_signoff``:
+
+    1. The CLI chain (Claude → Codex → Gemini) — the first installed CLI
+       provider.
+    2. The model-agentic fallback — the agentic variant of the same
+       OpenAI-compatible / Ollama model that produced the text-only analysis
+       (e.g. a local Strata endpoint).
+
+    A CLI provider that is installed but fails at runtime (for example
+    ``codex mcp-server`` was removed in codex-cli 0.179.0) no longer blocks
+    the chain: the next candidate — including the model-agentic one — is
+    tried instead of giving up and escalating to human review.
 
     Args:
         qa_analysis: The QA analysis text from the text-only provider.
@@ -528,39 +538,40 @@ async def _run_tool_fallback(
         qa_session: Current QA iteration number.
         task_logger: Task logger for progress tracking.
         model: Model string backing the original QA provider; used to build
-            a matching agentic fallback when no CLI provider is installed.
+            a matching agentic fallback candidate.
 
     Returns:
-        (status, response_text) if the fallback succeeded, or None if no
-        fallback provider is available or the fallback also failed.
+        ``(status, response_text)`` if a fallback succeeded, or ``None`` if
+        no fallback candidate is available or all of them failed.
     """
-    fallback = get_tool_fallback_provider(
+    # Build the candidate chain: the CLI fallback (Claude → Codex → Gemini,
+    # first installed) plus the model-agentic fallback (the agentic variant of
+    # the same OpenAI-compatible / Ollama model that produced the text-only
+    # analysis, e.g. a local Strata endpoint).  Each candidate is tried in
+    # order until one writes a valid qa_signoff.  A CLI provider that is
+    # installed but fails at runtime (e.g. ``codex mcp-server`` was removed in
+    # codex-cli 0.179.0) no longer blocks the chain — the next candidate is
+    # tried instead of giving up and escalating to human review.
+    candidates: list[BaseLLMProvider] = []
+
+    cli_fallback = get_tool_fallback_provider(
         phase="qa",
         exclude="ollama",
         working_dir=project_dir,
     )
-    if fallback is None:
-        fallback = _create_model_agentic_fallback(model, project_dir)
-    if fallback is None:
+    if cli_fallback is not None:
+        candidates.append(cli_fallback)
+
+    agentic_fallback = _create_model_agentic_fallback(model, project_dir)
+    if agentic_fallback is not None:
+        candidates.append(agentic_fallback)
+
+    if not candidates:
         debug_error(
             "qa_reviewer",
             "No tool-capable fallback provider available",
         )
         return None
-
-    provider_name = type(fallback).__name__
-    print(f"\n🔄 Delegating file update to {provider_name}...")
-    debug(
-        "qa_reviewer",
-        f"Tool fallback: using {provider_name} to write qa_signoff",
-    )
-
-    if task_logger:
-        task_logger.log(
-            f"Text-only provider completed analysis. Delegating file update to {provider_name}...",
-            LogEntryType.INFO,
-            LogPhase.VALIDATION,
-        )
 
     # Build a focused prompt for the fallback: just update the JSON file
     fallback_prompt = f"""You are a QA file updater. A separate QA reviewer agent has already analyzed the code and produced the following analysis. Your ONLY job is to:
@@ -606,6 +617,51 @@ If the analysis indicates issues (REJECTED):
 IMPORTANT: You MUST read and then write the implementation_plan.json file. Do NOT just output text.
 """
 
+    for provider in candidates:
+        status = await _attempt_tool_fallback(
+            provider,
+            fallback_prompt=fallback_prompt,
+            spec_dir=spec_dir,
+            task_logger=task_logger,
+        )
+        if status is not None:
+            return status, qa_analysis
+
+    debug_error(
+        "qa_reviewer",
+        f"All {len(candidates)} tool fallback candidate(s) failed to write qa_signoff",
+    )
+    return None
+
+
+async def _attempt_tool_fallback(
+    fallback: BaseLLMProvider,
+    *,
+    fallback_prompt: str,
+    spec_dir: Path,
+    task_logger,
+) -> str | None:
+    """Try a single tool-capable fallback provider to write qa_signoff.
+
+    Returns the signoff status (``"approved"`` or ``"rejected"``) when the
+    provider wrote a valid ``qa_signoff``, or ``None`` when it raised or did
+    not write the signoff.  The caller decides whether to try the next
+    candidate in the chain.
+    """
+    provider_name = type(fallback).__name__
+    print(f"\n🔄 Delegating file update to {provider_name}...")
+    debug(
+        "qa_reviewer",
+        f"Tool fallback: using {provider_name} to write qa_signoff",
+    )
+
+    if task_logger:
+        task_logger.log(
+            f"Text-only provider completed analysis. Delegating file update to {provider_name}...",
+            LogEntryType.INFO,
+            LogPhase.VALIDATION,
+        )
+
     try:
         async with fallback:
             await fallback.query(fallback_prompt)
@@ -638,7 +694,7 @@ IMPORTANT: You MUST read and then write the implementation_plan.json file. Do NO
                     LogEntryType.SUCCESS,
                     LogPhase.VALIDATION,
                 )
-            return result_status, qa_analysis
+            return result_status
 
         debug_error(
             "qa_reviewer",
