@@ -325,6 +325,25 @@ This is attempt {previous_error.get("consecutive_errors", 1) + 1}. If you fail t
 
         # Check the QA result from implementation_plan.json
         status = get_qa_signoff_status(spec_dir)
+        # Only trust a sign-off written by THIS session. ``get_qa_signoff_status``
+        # returns whatever ``qa_signoff`` is in the plan file, so a stale
+        # sign-off left by a previous iteration — which happens when a text-only
+        # QA provider cannot write files — would otherwise masquerade as the
+        # verdict of the current session: the tool-fallback branch below would
+        # be skipped and stale issues fed into the recurring-issues escalation.
+        if status is not None:
+            try:
+                signoff_is_fresh = int(status.get("qa_session")) == int(qa_session)
+            except (TypeError, ValueError):
+                signoff_is_fresh = False
+            if not signoff_is_fresh:
+                debug(
+                    "qa_reviewer",
+                    "Ignoring stale qa_signoff written by a previous session",
+                    signoff_session=status.get("qa_session"),
+                    current_session=qa_session,
+                )
+                status = None
         debug(
             "qa_reviewer",
             "QA session completed",
