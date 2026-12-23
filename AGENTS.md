@@ -47,6 +47,8 @@ Claude models, the matching provider client otherwise); use
 | In-app терминал (PTY) | `apps/web-server/server/pty/`: `backends.py` (PosixPtyBackend/ptyprocess, WinPtyBackend/pywinpty ConPTY), `shells.py` (platform default shell), `session.py` (PTYSession), WS-роут `server/websockets/terminal.py` |
 | TTY stdin при запуске агентов | `apps/web-server/server/services/tty_compat.py` (`agent_tty_stdin`: POSIX pty / Windows DEVNULL) |
 | Кроссплатформенный поиск CLI-бина | `apps/web-server/server/cli_paths.py` (`resolve_cli_binary`: which → POSIX bash-fallback → платформенные кандидаты; bash НИКОГДА на win32) |
+| Установщики full-стека (авторан) | `scripts/install-windows.ps1` (Scheduled Task), `scripts/install-linux.sh` (systemd system-unit по умолчанию, `--user` опционально), `scripts/install-macos.sh` (launchd LaunchAgent) + симметричные `uninstall-*`; гайды `guides/{WINDOWS,LINUX,MACOS}-INSTALL.md`; `*.sh` всегда LF (`.gitattributes`) |
+| Чтение spec-метаданных задач (UI-список) | `apps/web-server/server/routes/tasks.py` `load_spec_metadata` — все `read_text` только с явным `encoding="utf-8"` (cp1251-баг на Windows); регрессия `tests/test_spec_metadata_encoding.py` |
 | Вход без токена на локальной машине | `APP_TRUST_LOCALHOST` (`apps/web-server/server/auth.py` `_is_trusted_localhost`; ставит `scripts/install-windows.ps1`) |
 | Platform-пути для UI (home/диски) | `GET /api/files/home` (`apps/web-server/server/routes/files.py`); использует `AddProjectModal` |
 | Git worktree изоляция | `apps/backend/cli/worktree.py` |

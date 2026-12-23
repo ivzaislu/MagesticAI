@@ -110,6 +110,11 @@ cp apps/web-server/.env.example apps/web-server/.env
 # Claude OAuth token is only needed for the optional Claude path.
 ```
 
+> **One-command production install (autostart):**
+> [Windows](guides/WINDOWS-INSTALL.md) (`scripts/install-windows.ps1`),
+> [Linux](guides/LINUX-INSTALL.md) (`scripts/install-linux.sh`, systemd),
+> [macOS](guides/MACOS-INSTALL.md) (`scripts/install-macos.sh`, launchd).
+
 ### Running the Application
 
 **Terminal 1 - Backend Server:**

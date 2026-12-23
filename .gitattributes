@@ -1,0 +1,4 @@
+# Shell scripts must always have LF endings (they run on Linux/macOS/bash);
+# without this, core.autocrlf=true on Windows checks them out as CRLF and
+# bash fails with `$'\r': command not found`.
+*.sh text eol=lf
