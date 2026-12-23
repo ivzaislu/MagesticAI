@@ -164,8 +164,19 @@ command -v curl >/dev/null 2>&1 || fail 1 "curl not found in PATH (needed for sm
 ok "Node $(node --version), npm $(npm --version)"
 
 if [[ "$SERVICE_MODE" == "system" ]]; then
-    if ! sudo -v; then
-        fail 6 "System-service mode needs sudo. Re-run as a user with sudo rights, or install with --user (no root)."
+    # Verify sudo is available without hanging on a password prompt in headless
+    # environments (WSL, CI, non-interactive SSH).  `sudo -n true` never prompts:
+    # it succeeds when credentials are cached or NOPASSWD is configured, and
+    # fails otherwise.  Only fall back to an interactive `sudo -v` (which prompts
+    # for a password) when a TTY is attached; otherwise fail early with guidance.
+    if ! sudo -n true 2>/dev/null; then
+        if [[ -t 0 ]]; then
+            if ! sudo -v; then
+                fail 6 "System-service mode needs sudo. Re-run as a user with sudo rights, or install with --user (no root)."
+            fi
+        else
+            fail 6 "System-service mode needs sudo, but no TTY is available to enter a password and sudo credentials are not cached. Re-run from an interactive terminal, or install with --user (no root)."
+        fi
     fi
 fi
 
